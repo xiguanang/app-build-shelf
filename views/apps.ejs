@@ -1,0 +1,96 @@
+<%- include('header') %>
+<section class="page-header">
+  <div class="page-header-main">
+    <div class="page-title-row">
+      <h1 class="page-title"><%= t('apps.heading') %></h1>
+      <span class="count-badge"><%= t(apps.length === 1 ? 'apps.countOne' : 'apps.countMany', { count: apps.length }) %></span>
+    </div>
+    <p class="page-subtitle"><%= t('apps.subtitle') %></p>
+  </div>
+</section>
+<div class="workspace">
+  <section class="app-grid" aria-label="<%= t('apps.listAria') %>">
+    <% if (!apps.length) { %>
+      <div class="empty">
+        <h2><%= t('apps.emptyTitle') %></h2>
+        <p><%= t('apps.emptySub') %></p>
+      </div>
+    <% } %>
+    <% apps.forEach(application => { %>
+      <a class="app-card" href="/apps/<%= application.id %>">
+        <div>
+          <div class="app-card-top">
+            <div class="app-card-ident">
+              <div class="app-avatar" aria-hidden="true"><%= Array.from((application.name || '').trim())[0] || 'A' %></div>
+              <div class="app-card-title-wrap">
+                <h2 class="app-card-title"><%= application.name %></h2>
+                <div class="app-card-bundle"><%= application.ios_bundle_id || t('common.notConfiguredIosBundleId') %></div>
+              </div>
+            </div>
+            <span class="app-card-arrow" aria-hidden="true">→</span>
+          </div>
+          <p class="app-card-desc"><%= application.description || t('common.noDescription') %></p>
+        </div>
+        <div class="app-card-foot">
+          <span class="install-auth-pill install-auth-pill--<%= application.install_auth_type %>"><%= authTypeLabel(application.install_auth_type) %></span>
+          <time><%= formatTime(application.latest_published_at) %></time>
+        </div>
+      </a>
+    <% }); %>
+  </section>
+  <aside class="panel" aria-label="<%= t('apps.createAria') %>">
+    <div class="panel-head">
+      <h2 class="panel-title"><%= t('apps.createTitle') %></h2>
+      <span class="panel-meta"><%= t('apps.adminAction') %></span>
+    </div>
+    <form data-json data-create-app data-auth-form action="/api/apps" method="post">
+      <label class="field">
+        <span class="field-label"><%= t('apps.nameLabel') %></span>
+        <input class="input" name="name" required placeholder="<%= t('apps.namePlaceholder') %>">
+      </label>
+      <label class="field">
+        <span class="field-label"><%= t('apps.descLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
+        <textarea class="textarea" name="description" rows="3" placeholder="<%= t('apps.descPlaceholder') %>"></textarea>
+      </label>
+      <label class="field">
+        <span class="field-label"><%= t('apps.bundleIdLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
+        <input class="input" name="ios_bundle_id" placeholder="com.example.app">
+        <span class="field-hint"><%= t('apps.bundleIdHint') %></span>
+      </label>
+      <label class="field">
+        <span class="field-label"><%= t('apps.installAuthLabel') %></span>
+        <select class="select" name="install_auth_type" data-auth-switch aria-label="<%= t('apps.installAuthLabel') %>">
+          <option value="public" selected><%= t('authType.publicDefault') %></option>
+          <option value="password"><%= t('authType.password') %></option>
+          <option value="question"><%= t('authType.question') %></option>
+        </select>
+      </label>
+      <div class="auth-conditional" data-auth-group="password" hidden>
+        <label class="field">
+          <span class="field-label"><%= t('apps.installPasswordLabel') %></span>
+          <div class="password-wrap">
+            <input class="input" type="password" name="install_password" placeholder="<%= t('apps.installPasswordPlaceholder') %>" autocomplete="off">
+            <button type="button" class="password-toggle" data-toggle-password><%= t('common.show') %></button>
+          </div>
+        </label>
+      </div>
+      <div class="auth-conditional" data-auth-group="question" hidden>
+        <label class="field">
+          <span class="field-label"><%= t('apps.installQuestionLabel') %></span>
+          <input class="input" type="text" name="install_question" placeholder="<%= t('apps.installQuestionPlaceholder') %>">
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('apps.installAnswerLabel') %> <span class="field-optional"><%= t('apps.caseSensitiveRule') %></span></span>
+          <input class="input" type="text" name="install_answer" placeholder="<%= t('apps.installAnswerPlaceholder') %>" autocomplete="off">
+        </label>
+      </div>
+      <label class="checkbox-field">
+        <input type="checkbox" name="show_history">
+        <span><%= t('apps.showHistoryLabel') %></span>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit"><%= t('apps.createSubmit') %></button>
+      <p class="feedback" role="status"></p>
+    </form>
+  </aside>
+</div>
+<%- include('footer') %>

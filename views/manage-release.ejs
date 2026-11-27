@@ -1,0 +1,48 @@
+<section class="panel management" id="settings-info" aria-label="<%= t('manageRelease.infoAria') %>">
+  <div class="panel-head">
+    <h2 class="panel-title"><%= t('manageRelease.infoTitle') %></h2>
+  </div>
+  <form data-json data-edit data-method="PATCH" action="/api/releases/<%= release.id %>">
+    <div class="form-pair">
+      <label class="field">
+        <span class="field-label"><%= t('app.environmentLabel') %></span>
+        <select class="select" name="environment" aria-label="<%= t('app.environmentLabel') %>">
+          <% ['', 'qa', 'stage'].forEach(value => { %><option value="<%= value %>" <%= (release.environment || '') === value ? 'selected' : '' %>><%= value || t('common.unspecified') %></option><% }); %>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label"><%= t('app.buildTagLabel') %></span>
+        <select class="select" name="build_tag" aria-label="<%= t('app.buildTagLabel') %>">
+          <% ['', 'preview', 'development', 'adhoc'].forEach(value => { %><option value="<%= value %>" <%= (release.build_tag || '') === value ? 'selected' : '' %>><%= value || t('common.unspecified') %></option><% }); %>
+        </select>
+      </label>
+    </div>
+    <div class="form-pair">
+      <label class="field">
+        <span class="field-label"><%= t('app.displayVersionLabel') %></span>
+        <input class="input" name="display_version" value="<%= release.display_version || '' %>">
+      </label>
+      <label class="field">
+        <span class="field-label"><%= t('app.buildVersionLabel') %></span>
+        <input class="input" name="build_version" value="<%= release.build_version || '' %>" <%= release.platform === 'ios' ? 'required' : '' %>>
+      </label>
+    </div>
+    <label class="field">
+      <span class="field-label"><%= t('app.releaseNotesLabel') %></span>
+      <textarea class="textarea" name="release_notes" rows="4"><%= release.release_notes || '' %></textarea>
+    </label>
+    <p class="field-hint"><%= t('manageRelease.hint') %></p>
+    <button class="btn btn-primary" type="submit"><%= t('manageRelease.saveSubmit') %></button>
+    <p class="feedback" role="status"></p>
+  </form>
+</section>
+<section class="panel management danger-zone" id="settings-danger" aria-label="<%= t('manageRelease.dangerAria') %>">
+  <div class="panel-head">
+    <h2 class="panel-title"><%= t('manageRelease.dangerTitle') %></h2>
+  </div>
+  <p class="danger-copy"><%= t('manageRelease.dangerCopy') %></p>
+  <form data-delete action="/api/releases/<%= release.id %>" data-confirm="<%= t('manageRelease.deleteConfirm', { app: application.name, filename: release.original_filename }) %>">
+    <button class="btn btn-danger" type="submit"><%= t('manageRelease.deleteSubmit') %></button>
+    <p class="feedback" role="status"></p>
+  </form>
+</section>

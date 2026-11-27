@@ -1,0 +1,67 @@
+<%- include('header', { hideChrome: true }) %>
+<main class="login-page xgn-bg-tech-grid">
+  <section class="auth-card" aria-label="<%= t('login.cardAria') %>">
+    <div class="auth-brand xgn-bg-hero-dots">
+      <div>
+        <div class="auth-brand-top">
+          <span class="auth-brand-logo-wrap<%= brandLogo.loginPlate ? ' auth-brand-logo-wrap--plate' : '' %>">
+            <img class="auth-brand-logo<%= brandLogo.isWide ? ' auth-brand-logo--wide' : '' %>" src="<%= brandLogo.loginSrc %>" alt="<%= brandLogo.showSiteName ? '' : siteName %>">
+          </span>
+          <% if (brandLogo.showSiteName) { %><span class="auth-brand-sitename"><%= siteName %></span><% } %>
+        </div>
+        <div class="auth-brand-copy">
+          <h1 class="auth-brand-title"><%= t('login.brandTitle') %></h1>
+          <p class="auth-brand-sub"><%= t('login.brandSub') %></p>
+          <ul class="auth-features">
+            <li><span class="auth-feature-dot" aria-hidden="true">✓</span><span><%= t('login.feature1') %></span></li>
+            <li><span class="auth-feature-dot" aria-hidden="true">✓</span><span><%= t('login.feature2') %></span></li>
+            <li><span class="auth-feature-dot" aria-hidden="true">✓</span><span><%= t('login.feature3') %></span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="auth-brand-foot"><%= siteFooter %></div>
+    </div>
+
+    <div class="auth-form-pane">
+      <div class="auth-form-head">
+        <h2><%= t('login.formTitle') %></h2>
+        <p><%= t('login.formSub') %></p>
+      </div>
+      <% if (resetDone) { %>
+        <div class="notice-box notice-box--compact">
+          <%= t('login.resetDonePrefix') %><code>.env</code><%= t('login.resetDoneSuffix') %>
+        </div>
+      <% } %>
+      <% if (credentialsUpdated) { %>
+        <div class="notice-box notice-box--compact">
+          <%= t('login.credentialsUpdatedNotice') %>
+        </div>
+      <% } %>
+      <form data-json action="/api/auth/login" method="post">
+        <input type="hidden" name="returnTo" value="<%= returnTo %>">
+        <label class="field">
+          <span class="field-label"><%= t('login.usernameLabel') %></span>
+          <input class="input" type="text" name="username" placeholder="<%= t('login.usernamePlaceholder') %>" autocomplete="username" required autofocus>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('login.passwordLabel') %></span>
+          <div class="password-wrap">
+            <input class="input" type="password" name="password" placeholder="<%= t('login.passwordPlaceholder') %>" autocomplete="current-password" required>
+            <button type="button" class="password-toggle" data-toggle-password><%= t('common.show') %></button>
+          </div>
+        </label>
+        <button class="btn btn-primary btn-block btn-lg" type="submit"><%= t('login.submit') %></button>
+        <p class="feedback" role="status" aria-live="polite"></p>
+      </form>
+      <div class="auth-help-box">
+        <% if (passwordResetEnabled) { %>
+          <%= t('login.resetEnabledPrefix') %><a class="inline-link" href="/reset-password"><%= t('login.resetEnabledLink') %></a>
+        <% } else { %>
+          <%= t('login.helpPrefix') %><code>.env</code><%= t('login.helpSuffix') %>
+        <% } %>
+      </div>
+    </div>
+  </section>
+  <p class="auth-outer-footer"><%= siteFooter %></p>
+</main>
+<%- include('footer', { hideChrome: true }) %>

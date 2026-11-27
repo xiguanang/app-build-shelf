@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="<%= locale %>" data-theme="teal-tech">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= title %> · <%= siteName %></title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/theme-base.css">
+  <link rel="stylesheet" href="/assets/theme-teal-tech.css">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer data-i18n="<%= JSON.stringify(clientI18n) %>"></script>
+</head>
+<body>
+<% if (!locals.hideChrome) { %>
+<% if (admin && passwordResetEnabled) { %>
+<div class="security-banner" role="alert">
+  <div class="security-banner-inner">
+    <strong><%= t('banner.resetPrefix') %></strong><%= t('banner.resetBody1') %><code>.env</code><%= t('banner.resetBody2') %><code>PASSWORD_RESET_ENABLED</code><%= t('banner.resetBody3') %><code>false</code><%= t('banner.resetBody4') %>
+  </div>
+</div>
+<% } %>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="/apps">
+        <img class="brand-logo<%= brandLogo.isWide ? ' brand-logo--wide' : '' %>" src="<%= brandLogo.src %>" alt="<%= brandLogo.showSiteName ? '' : siteName %>">
+        <% if (brandLogo.showSiteName) { %><span class="brand-name"><%= siteName %></span><% } %>
+      </a>
+      <% if (admin) { %>
+      <nav class="topbar-nav" aria-label="<%= t('common.mainNavAria') %>">
+        <a href="/apps" class="<%= locals.currentNav === 'settings' ? '' : 'is-current' %>"><%= t('common.appsNav') %></a>
+        <a href="/settings" class="<%= locals.currentNav === 'settings' ? 'is-current' : '' %>"><%= t('common.systemSettingsNav') %></a>
+      </nav>
+      <% } %>
+    </div>
+    <div class="account">
+      <% if (admin) { %>
+        <span class="role-pill"><%= t('common.adminRolePrefix', { username: admin.username }) %></span>
+        <button type="button" id="logout" class="btn-quiet"><%= t('common.logout') %></button>
+      <% } %>
+    </div>
+  </div>
+</header>
+<main class="page-shell">
+<% } %>

@@ -1,0 +1,33 @@
+<%- include('header') %>
+<nav class="breadcrumb" aria-label="<%= t('common.breadcrumbAria') %>">
+  <a href="/apps"><%= t('common.appsNav') %></a>
+  <span class="breadcrumb-sep">/</span>
+  <a href="/apps/<%= application.id %>"><%= application.name %></a>
+  <span class="breadcrumb-sep">/</span>
+  <% if (release) { %>
+    <a href="/releases/<%= release.id %>"><%= t('title.releaseDetail') %></a>
+    <span class="breadcrumb-sep">/</span>
+  <% } %>
+  <span><%= title %></span>
+</nav>
+<section class="page-header">
+  <div class="page-header-main">
+    <div class="page-title-row">
+      <h1 class="page-title"><%= title %></h1>
+    </div>
+    <p class="page-subtitle"><%= application.name %><% if (release) { %> · <%= release.display_version || t('common.noVersion') %> · <%= release.platform === 'ios' ? 'iOS' : 'Android' %><% } %></p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="<%= release ? '/releases/' + release.id : '/apps/' + application.id %>"><%= release ? t('settings.backToRelease') : t('settings.backToApp') %></a>
+  </div>
+</section>
+<div class="settings-layout">
+  <nav class="settings-nav" aria-label="<%= t('settings.navAria') %>">
+    <a href="#settings-info"><%= t('settings.navBasic') %></a>
+    <% if (!release) { %><a href="#settings-releases"><%= t('settings.navReleases') %> <span class="count-badge"><%= releases.length %></span></a><% } %>
+    <a href="#settings-danger" class="is-danger"><%= release ? t('settings.navDeleteRelease') : t('settings.navDeleteApp') %></a>
+    <% if (release) { %><a href="/apps/<%= application.id %>/settings#settings-releases"><%= t('settings.navAppSettings') %></a><% } %>
+  </nav>
+  <div class="settings-content"><%- include(release ? 'manage-release' : 'manage-app') %></div>
+</div>
+<%- include('footer') %>

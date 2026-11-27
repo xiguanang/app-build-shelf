@@ -1,0 +1,83 @@
+<%- include('header', { hideChrome: true }) %>
+<main class="login-page xgn-bg-tech-grid">
+  <section class="auth-card" aria-label="<%= t('setup.cardAria') %>">
+    <div class="auth-brand xgn-bg-hero-dots">
+      <div>
+        <div class="auth-brand-top">
+          <span class="auth-brand-logo-wrap<%= brandLogo.loginPlate ? ' auth-brand-logo-wrap--plate' : '' %>">
+            <img class="auth-brand-logo<%= brandLogo.isWide ? ' auth-brand-logo--wide' : '' %>" src="<%= brandLogo.loginSrc %>" alt="<%= brandLogo.showSiteName ? '' : siteName %>">
+          </span>
+          <% if (brandLogo.showSiteName) { %><span class="auth-brand-sitename"><%= siteName %></span><% } %>
+        </div>
+        <div class="auth-brand-copy">
+          <h1 class="auth-brand-title"><%= t('setup.brandTitle') %></h1>
+          <p class="auth-brand-sub"><%= t('setup.brandSub') %></p>
+          <ul class="auth-features">
+            <li><span class="auth-feature-dot" aria-hidden="true">1</span><span><%= t('setup.feature1') %></span></li>
+            <li><span class="auth-feature-dot" aria-hidden="true">2</span><span><%= t('setup.feature2') %></span></li>
+            <li><span class="auth-feature-dot" aria-hidden="true">3</span><span><%= t('setup.feature3') %></span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="auth-brand-foot"><%= siteFooter %></div>
+    </div>
+
+    <div class="auth-form-pane">
+      <div class="auth-form-head">
+        <h2><%= t('setup.formTitle') %></h2>
+        <p><%= t('setup.formSub') %></p>
+      </div>
+      <% if (hasExistingData) { %>
+        <div class="notice-box notice-box--compact">
+          <%= t('setup.existingDataNotice') %>
+        </div>
+      <% } %>
+      <form data-json action="/api/setup" method="post">
+        <label class="field">
+          <span class="field-label"><%= t('setup.usernameLabel') %></span>
+          <input class="input" type="text" name="username" value="admin" placeholder="<%= t('setup.usernamePlaceholder') %>" autocomplete="username" maxlength="64" required autofocus>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('setup.passwordLabel') %> <span class="field-optional"><%= t('setup.passwordRule') %></span></span>
+          <div class="password-wrap">
+            <input class="input" type="password" name="password" placeholder="<%= t('setup.passwordPlaceholder') %>" autocomplete="new-password" minlength="8" required>
+            <button type="button" class="password-toggle" data-toggle-password><%= t('common.show') %></button>
+          </div>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('setup.confirmPasswordLabel') %></span>
+          <div class="password-wrap">
+            <input class="input" type="password" name="confirmPassword" placeholder="<%= t('setup.confirmPasswordPlaceholder') %>" autocomplete="new-password" minlength="8" required>
+            <button type="button" class="password-toggle" data-toggle-password><%= t('common.show') %></button>
+          </div>
+        </label>
+        <div class="settings-divider"></div>
+        <label class="field">
+          <span class="field-label"><%= t('setup.siteNameLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
+          <input class="input" type="text" name="site_name" placeholder="<%= defaultSiteName %>" maxlength="80">
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('setup.siteFooterLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
+          <input class="input" type="text" name="site_footer" placeholder="<%= defaultSiteFooter %>" maxlength="200">
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('setup.publicBaseUrlLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
+          <input class="input" type="url" name="public_base_url" placeholder="<%= t('setup.publicBaseUrlPlaceholder') %>">
+          <span class="field-hint"><%= t('setup.publicBaseUrlHint') %></span>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('setup.allowedOriginsLabel') %></span>
+          <input class="input" type="text" name="allowed_origins" value="<%= envAllowedOrigins.join(', ') %>" placeholder="<%= t('setup.allowedOriginsPlaceholder') %>" data-auto-origin required>
+          <span class="field-hint"><%= t('setup.allowedOriginsHint') %></span>
+        </label>
+        <button class="btn btn-primary btn-block btn-lg" type="submit"><%= t('setup.submit') %></button>
+        <p class="feedback" role="status" aria-live="polite"></p>
+      </form>
+      <div class="auth-help-box">
+        <%= t('setup.helpPrefix') %><code>.env</code><%= t('setup.helpMid') %><code>PASSWORD_RESET_ENABLED=true</code><%= t('setup.helpSuffix') %>
+      </div>
+    </div>
+  </section>
+  <p class="auth-outer-footer"><%= siteFooter %></p>
+</main>
+<%- include('footer', { hideChrome: true }) %>

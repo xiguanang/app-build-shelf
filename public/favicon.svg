@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>AppBuildShelf</title>
+  <defs>
+    <linearGradient id="abs-fav-cube" x1="20" y1="8" x2="44" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5eead4"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 32.5L56 44L32 55.5L8 44Z" fill="#0f4f52"/>
+  <path d="M8 44L32 55.5V60L8 48.5Z" fill="#08292b"/>
+  <path d="M56 44L32 55.5V60L56 48.5Z" fill="#0ea5a4"/>
+  <path d="M32 20.5L56 32L32 43.5L8 32Z" fill="#0ea5a4"/>
+  <path d="M8 32L32 43.5V47.5L8 36Z" fill="#0b3c3e"/>
+  <path d="M56 32L32 43.5V47.5L56 36Z" fill="#14b8a6"/>
+  <path d="M32 5.5L46.5 12.8L32 20.1L17.5 12.8Z" fill="url(#abs-fav-cube)"/>
+  <path d="M17.5 12.8L32 20.1V33.6L17.5 26.3Z" fill="#0d8a89"/>
+  <path d="M46.5 12.8L32 20.1V33.6L46.5 26.3Z" fill="#2dd4bf"/>
+  <path d="M37 23.2L43.2 20.1V24.6L37 27.7Z" fill="#e05a3f"/>
+</svg>

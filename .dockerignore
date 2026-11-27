@@ -1,0 +1,13 @@
+**
+!package.json
+!package-lock.json
+!LICENSE
+!tsconfig.json
+!scripts/
+!scripts/**
+!src/
+!src/**
+!views/
+!views/**
+!public/
+!public/**

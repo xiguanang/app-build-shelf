@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="64" viewBox="0 0 270 64" role="img" aria-label="AppBuildShelf">
+  <title>AppBuildShelf</title>
+  <defs>
+    <linearGradient id="abs-cube-light" x1="20" y1="8" x2="44" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#99f6e4"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 32.5L56 44L32 55.5L8 44Z" fill="#187579"/>
+  <path d="M8 44L32 55.5V60L8 48.5Z" fill="#0e494c"/>
+  <path d="M56 44L32 55.5V60L56 48.5Z" fill="#219498"/>
+  <path d="M32 20.5L56 32L32 43.5L8 32Z" fill="#1c8689"/>
+  <path d="M8 32L32 43.5V47.5L8 36Z" fill="#105457"/>
+  <path d="M56 32L32 43.5V47.5L56 36Z" fill="#2dd4bf"/>
+  <path d="M32 5.5L46.5 12.8L32 20.1L17.5 12.8Z" fill="url(#abs-cube-light)"/>
+  <path d="M17.5 12.8L32 20.1V33.6L17.5 26.3Z" fill="#2dd4bf"/>
+  <path d="M46.5 12.8L32 20.1V33.6L46.5 26.3Z" fill="#5eead4"/>
+  <path d="M37 23.2L43.2 20.1V24.6L37 27.7Z" fill="#e05a3f"/>
+  <text x="74" y="30" font-family="'PingFang SC','Hiragino Sans GB',-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif" font-size="22.8" font-weight="800" letter-spacing="-0.45"><tspan fill="#ffffff">AppBuild</tspan><tspan fill="#5eead4">Shelf</tspan></text>
+  <rect x="74" y="38" width="186" height="18" rx="5" fill="rgba(45, 212, 191, 0.14)" stroke="rgba(94, 234, 212, 0.30)" stroke-width="1"/>
+  <text x="167" y="50.5" text-anchor="middle" font-family="ui-monospace,'SF Mono',Menlo,Monaco,Consolas,monospace" font-size="9.8" font-weight="600" letter-spacing="1" fill="#99f6e4">TEAM TEST DISTRIBUTION</text>
+</svg>

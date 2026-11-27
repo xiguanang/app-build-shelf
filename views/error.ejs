@@ -1,0 +1,8 @@
+<%- include('header') %>
+<section class="error-card">
+  <span class="error-status"><%= status %></span>
+  <h1><%= t('errorPage.heading') %></h1>
+  <p><%= message %></p>
+  <a href="<%= admin ? '/apps' : '/login' %>" class="btn btn-secondary"><%= admin ? t('errorPage.backApps') : t('errorPage.goLogin') %></a>
+</section>
+<%- include('footer') %>

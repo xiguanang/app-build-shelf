@@ -1,0 +1,33 @@
+services:
+  app:
+    build: .
+    image: app-build-shelf:local
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_BUILD_SHELF_PORT:-3000}:3000"
+    environment:
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      PASSWORD_RESET_ENABLED: ${PASSWORD_RESET_ENABLED:-false}
+      PASSWORD_RESET_SECRET: ${PASSWORD_RESET_SECRET:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      APP_LOCALE: ${APP_LOCALE:-zh-CN}
+      TIME_ZONE: ${TIME_ZONE:-Asia/Shanghai}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:?set actual proxy source}
+      UPLOAD_TIMEOUT_SECONDS: ${UPLOAD_TIMEOUT_SECONDS:-1800}
+      SHUTDOWN_TIMEOUT_SECONDS: 30
+    volumes:
+      - ${APP_BUILD_SHELF_DATA_DIR:?set absolute persistent directory}:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

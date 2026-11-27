@@ -1,0 +1,55 @@
+/**
+ * 西瓜馕设计风格 #1：teal-tech（深海青绿科技风）
+ * 气质：清爽、克制、清醒、有序；65%-70% 冷白留白 + 20%-25% 深海青绿 + ≤10% 珊瑚红警示。
+ */
+
+:root,
+[data-theme="teal-tech"] {
+  /* 品牌主色系（Brand） */
+  --xgn-brand-dark: #08292b;
+  --xgn-brand-deep: #0b3c3e;
+  --xgn-brand-mid: #0f4f52;
+  --xgn-brand: #0ea5a4;
+  --xgn-brand-strong: #0d8a89;
+  --xgn-brand-text: #0d7a79;
+  --xgn-brand-glow: #2dd4bf;
+  --xgn-brand-mint: #5eead4;
+  --xgn-brand-soft: #e9f7f6;
+  --xgn-brand-tint: #f0fbfa;
+  --xgn-brand-border: #99e2de;
+  --xgn-brand-border-soft: #cce6e5;
+
+  /* 警示反差系（Alert） */
+  --xgn-alert: #e05a3f;
+  --xgn-alert-strong: #d9482e;
+  --xgn-alert-text: #c74129;
+  --xgn-alert-soft: #fdf0ed;
+  --xgn-alert-tint: #fff4f1;
+  --xgn-alert-border: #f4b7a9;
+
+  /* 中性墨色与画布（Neutral Ink & Surface） */
+  --xgn-ink: #132226;
+  --xgn-ink-body: #24383e;
+  --xgn-ink-soft: #4e6169;
+  --xgn-ink-muted: #7f929a;
+  --xgn-surface: #fafcfd;
+  --xgn-surface-grid: #f8fbfc;
+  --xgn-card: #ffffff;
+  --xgn-subtle: #f1f6f8;
+  --xgn-line: #d9e6ea;
+  --xgn-line-soft: #e1ecee;
+
+  /* 主题渐变与纹理色 */
+  --xgn-grad-hero: linear-gradient(155deg, #0b3c3e 0%, #0f4f52 55%, #08292b 100%);
+  --xgn-grad-bar: linear-gradient(90deg, #0b3c3e 0%, #0f4f52 100%);
+  --xgn-grad-accent: linear-gradient(90deg, #0ea5a4 0%, #2dd4bf 55%, #e05a3f 100%);
+  --xgn-grad-brand: linear-gradient(145deg, #0ea5a4 0%, #0b4a4c 100%);
+  --xgn-dot-color: rgba(153, 246, 228, 0.16);
+  --xgn-grid-line: rgba(14, 165, 164, 0.08);
+  --xgn-marker-bg: rgba(45, 212, 191, 0.36);
+
+  /* 主题阴影（带微青绿环境色） */
+  --xgn-shadow-sm: 0 8px 20px rgba(11, 60, 62, 0.06);
+  --xgn-shadow-md: 0 16px 36px rgba(11, 60, 62, 0.10);
+  --xgn-shadow-hero-tile: 0 20px 44px rgba(4, 24, 26, 0.45), 0 2px 6px rgba(4, 24, 26, 0.22);
+}

@@ -1,0 +1,99 @@
+<section class="panel management" id="settings-info" aria-label="<%= t('manageApp.infoAria') %>">
+  <div class="panel-head">
+    <h2 class="panel-title"><%= t('manageApp.infoTitle') %></h2>
+  </div>
+  <form data-json data-edit data-auth-form data-method="PATCH" action="/api/apps/<%= application.id %>">
+    <label class="field">
+      <span class="field-label"><%= t('apps.nameLabel') %></span>
+      <input class="input" name="name" value="<%= application.name %>" required>
+    </label>
+    <label class="field">
+      <span class="field-label"><%= t('apps.descLabel') %></span>
+      <textarea class="textarea" name="description" rows="3"><%= application.description || '' %></textarea>
+    </label>
+    <label class="field">
+      <span class="field-label"><%= t('apps.bundleIdLabel') %></span>
+      <input class="input" name="ios_bundle_id" value="<%= application.ios_bundle_id || '' %>" <%= application.ios_bundle_id ? 'readonly' : '' %>>
+      <span class="field-hint"><%= t('manageApp.bundleIdHint') %></span>
+    </label>
+
+    <div class="settings-divider"></div>
+
+    <label class="field">
+      <span class="field-label"><%= t('manageApp.installAuthLabel') %></span>
+      <select class="select" name="install_auth_type" data-auth-switch aria-label="<%= t('manageApp.installAuthLabel') %>">
+        <option value="public" <%= application.install_auth_type === 'public' ? 'selected' : '' %>><%= t('authType.publicDefault') %></option>
+        <option value="password" <%= application.install_auth_type === 'password' ? 'selected' : '' %>><%= t('authType.password') %></option>
+        <option value="question" <%= application.install_auth_type === 'question' ? 'selected' : '' %>><%= t('authType.question') %></option>
+      </select>
+      <span class="field-hint"><%= t('manageApp.installAuthHint') %></span>
+    </label>
+
+    <div class="auth-conditional" data-auth-group="password" <%= application.install_auth_type === 'password' ? '' : 'hidden' %>>
+      <label class="field">
+        <span class="field-label"><%= t('apps.installPasswordLabel') %></span>
+        <div class="copy-row">
+          <div class="password-wrap password-wrap--grow">
+            <input class="input" id="settings-install-password" type="password" name="install_password" value="<%= application.install_password || '' %>" placeholder="<%= t('manageApp.passwordPlaceholder') %>" autocomplete="off">
+            <button type="button" class="password-toggle" data-toggle-password><%= t('common.show') %></button>
+          </div>
+          <button type="button" class="btn btn-secondary" data-copy-target="#settings-install-password" data-copy-label="<%= t('release.passwordCopied') %>"><%= t('common.copy') %></button>
+        </div>
+      </label>
+    </div>
+
+    <div class="auth-conditional" data-auth-group="question" <%= application.install_auth_type === 'question' ? '' : 'hidden' %>>
+      <label class="field">
+        <span class="field-label"><%= t('apps.installQuestionLabel') %></span>
+        <input class="input" id="settings-install-question" type="text" name="install_question" value="<%= application.install_question || '' %>" placeholder="<%= t('apps.installQuestionPlaceholder') %>">
+      </label>
+      <label class="field">
+        <span class="field-label"><%= t('apps.installAnswerLabel') %> <span class="field-optional"><%= t('apps.caseSensitiveRule') %></span></span>
+        <div class="copy-row">
+          <input class="input" id="settings-install-answer" type="text" name="install_answer" value="<%= application.install_answer || '' %>" placeholder="<%= t('apps.installAnswerPlaceholder') %>" autocomplete="off">
+          <button type="button" class="btn btn-secondary" data-copy-target="#settings-install-answer" data-copy-label="<%= t('release.answerCopied') %>"><%= t('common.copy') %></button>
+        </div>
+      </label>
+    </div>
+
+    <label class="checkbox-field">
+      <input type="checkbox" name="show_history" <%= application.show_history ? 'checked' : '' %>>
+      <span><%= t('manageApp.showHistoryLabel') %></span>
+    </label>
+
+    <button class="btn btn-primary" type="submit"><%= t('manageApp.saveSubmit') %></button>
+    <p class="feedback" role="status"></p>
+  </form>
+</section>
+<section class="panel management" id="settings-releases" aria-label="<%= t('manageApp.releasesAria') %>">
+  <div class="panel-head">
+    <h2 class="panel-title"><%= t('manageApp.releasesTitle') %></h2>
+    <span class="panel-meta"><%= t('manageApp.releasesMeta') %></span>
+  </div>
+  <% if (!releases.length) { %>
+    <p class="field-hint"><%= t('manageApp.noReleasesPrefix') %><a href="/apps/<%= application.id %>"><%= t('manageApp.backToUploadLink') %></a></p>
+  <% } %>
+  <% releases.forEach(row => { %>
+    <div class="settings-release-row">
+      <div class="settings-release-info">
+        <div class="settings-release-head">
+          <h3><%= row.display_version || t('common.noVersion') %></h3>
+          <span class="release-platform release-platform--<%= row.platform %>"><%= row.platform === 'ios' ? 'iOS' : 'Android' %></span>
+          <% if (row.environment) { %><span class="release-badge release-badge--<%= row.environment %>"><%= row.environment %></span><% } %>
+        </div>
+        <p class="field-hint"><%= t('manageApp.releaseSummary', { env: row.environment || t('common.unspecifiedEnv'), build: row.build_version || t('common.unspecified'), time: formatTime(row.published_at) }) %></p>
+      </div>
+      <a class="btn btn-secondary" href="/releases/<%= row.id %>/settings" aria-label="<%= t('manageApp.manageReleaseAria', { label: row.display_version || row.original_filename }) %>"><%= t('manageApp.manageReleaseButton') %></a>
+    </div>
+  <% }); %>
+</section>
+<section class="panel management danger-zone" id="settings-danger" aria-label="<%= t('manageApp.dangerAria') %>">
+  <div class="panel-head">
+    <h2 class="panel-title"><%= t('manageApp.dangerTitle') %></h2>
+  </div>
+  <p class="danger-copy"><%= t(releases.length === 1 ? 'manageApp.dangerCopyOne' : 'manageApp.dangerCopyMany', { count: releases.length }) %></p>
+  <form data-delete action="/api/apps/<%= application.id %>" data-confirm="<%= t(releases.length === 1 ? 'manageApp.deleteConfirmOne' : 'manageApp.deleteConfirmMany', { name: application.name, count: releases.length }) %>">
+    <button class="btn btn-danger" type="submit"><%= t('manageApp.deleteSubmit') %></button>
+    <p class="feedback" role="status"></p>
+  </form>
+</section>

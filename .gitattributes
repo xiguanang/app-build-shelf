@@ -1,0 +1,2 @@
+# Normalize text files while preserving binary detection.
+* text=auto eol=lf

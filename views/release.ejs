@@ -1,0 +1,144 @@
+<%- include('header') %>
+<nav class="breadcrumb" aria-label="<%= t('common.breadcrumbAria') %>">
+  <a href="/apps"><%= t('common.appsNav') %></a>
+  <span class="breadcrumb-sep">/</span>
+  <a href="/apps/<%= application.id %>"><%= application.name %></a>
+  <span class="breadcrumb-sep">/</span>
+  <span><%= t('title.releaseDetail') %></span>
+</nav>
+<section class="page-header">
+  <div class="page-header-main">
+    <div class="page-title-row">
+      <h1 class="page-title"><%= application.name %> · <%= release.display_version || t('common.noVersion') %></h1>
+      <span class="release-platform release-platform--<%= release.platform %>"><%= release.platform === 'ios' ? 'iOS' : 'Android' %></span>
+      <% if (release.environment) { %><span class="release-badge release-badge--<%= release.environment %>"><%= release.environment %></span><% } %>
+      <span class="install-auth-pill install-auth-pill--<%= application.install_auth_type %>"><%= authTypeLabel(application.install_auth_type) %></span>
+    </div>
+    <p class="page-subtitle"><%= t('release.publishedSummary', { time: formatTime(release.published_at), build: release.build_version || t('common.unspecified'), size: formatSize(release.size_bytes) }) %></p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/apps/<%= application.id %>"><%= t('release.backToApp') %></a>
+    <a class="btn btn-secondary" href="/releases/<%= release.id %>/settings"><%= t('release.settingsButton') %></a>
+  </div>
+</section>
+<div class="workspace">
+  <section class="panel" aria-label="<%= t('release.infoSectionAria') %>">
+    <div class="panel-head">
+      <h2 class="panel-title"><%= t('release.infoTitle') %></h2>
+      <span class="panel-meta"><%= release.platform === 'ios' ? 'iOS IPA' : 'Android APK' %></span>
+    </div>
+    <dl class="meta-grid">
+      <div class="meta-item">
+        <dt><%= t('release.environment') %></dt>
+        <dd><%= release.environment || t('common.unspecified') %></dd>
+      </div>
+      <div class="meta-item">
+        <dt><%= t('release.buildTag') %></dt>
+        <dd><%= release.build_tag || t('common.unspecified') %></dd>
+      </div>
+      <div class="meta-item">
+        <dt><%= t('release.buildVersion') %></dt>
+        <dd class="is-mono"><%= release.build_version || t('common.unspecified') %></dd>
+      </div>
+      <div class="meta-item">
+        <dt><%= t('release.fileSize') %></dt>
+        <dd class="is-mono"><%= formatSize(release.size_bytes) %></dd>
+      </div>
+      <% if (release.platform === 'ios') { %>
+        <div class="meta-item meta-item--full">
+          <dt>iOS Bundle ID</dt>
+          <dd class="is-mono"><%= release.bundle_id %></dd>
+        </div>
+      <% } %>
+      <div class="meta-item meta-item--full">
+        <dt><%= t('release.originalFilename') %></dt>
+        <dd class="is-mono"><%= release.original_filename %></dd>
+      </div>
+    </dl>
+    <div class="notes-block">
+      <h3><%= t('release.notesTitle') %></h3>
+      <div class="notes-content"><%= release.release_notes || t('common.noReleaseNotes') %></div>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="<%= t('release.shareSectionAria') %>">
+    <div class="panel-head">
+      <h2 class="panel-title"><%= t('release.shareTitle') %></h2>
+      <span class="install-auth-pill install-auth-pill--<%= application.install_auth_type %>"><%= authTypeLabel(application.install_auth_type) %></span>
+    </div>
+    <% if (!available) { %>
+      <p class="unavailable" role="alert"><%= t('release.fileUnavailableAlert') %></p>
+    <% } else { %>
+      <div class="qr-stage">
+        <div class="qr-box">
+          <img class="qr" src="/releases/<%= release.id %>/qr" alt="<%= t('release.qrAlt') %>" width="184" height="184">
+        </div>
+        <p class="qr-caption"><%= t('release.qrCaption') %></p>
+      </div>
+
+      <label class="field">
+        <span class="field-label"><%= t('release.shareUrlLabel') %> <a class="inline-link" href="<%= shareUrl %>" target="_blank" rel="noopener"><%= t('release.previewInstallPage') %></a></span>
+        <div class="copy-row">
+          <input class="input" id="share-url" value="<%= shareUrl %>" readonly>
+          <button type="button" class="btn btn-secondary" data-copy-target="#share-url" data-copy-status="#copy-status" data-copy-label="<%= t('release.shareUrlCopied') %>"><%= t('common.copy') %></button>
+        </div>
+      </label>
+
+      <% if (application.install_auth_type === 'password') { %>
+        <div class="auth-share-box">
+          <div class="auth-share-head">
+            <span><%= t('release.passwordCredentialTitle') %></span>
+            <a class="inline-link" href="/apps/<%= application.id %>/settings"><%= t('common.edit') %></a>
+          </div>
+          <div class="copy-row">
+            <div class="password-wrap password-wrap--grow">
+              <input class="input" id="release-install-password" type="password" value="<%= application.install_password || '' %>" readonly>
+              <button type="button" class="password-toggle" data-toggle-password><%= t('common.show') %></button>
+            </div>
+            <button type="button" class="btn btn-secondary" data-copy-target="#release-install-password" data-copy-status="#copy-status" data-copy-label="<%= t('release.passwordCopied') %>"><%= t('common.copy') %></button>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary btn-block auth-share-bundle-btn"
+            data-copy-value="<%= t('release.copyBundlePasswordTemplate', { app: application.name + (release.display_version ? ' ' + release.display_version : ''), url: shareUrl, password: application.install_password || '' }) %>"
+            data-copy-status="#copy-status"
+            data-copy-label="<%= t('release.copyBundlePasswordCopied') %>"
+          ><%= t('release.copyBundlePasswordButton') %></button>
+        </div>
+      <% } else if (application.install_auth_type === 'question') { %>
+        <div class="auth-share-box">
+          <div class="auth-share-head">
+            <span><%= t('release.questionCredentialTitle') %></span>
+            <a class="inline-link" href="/apps/<%= application.id %>/settings"><%= t('common.edit') %></a>
+          </div>
+          <div class="auth-share-kv"><strong><%= t('release.questionPrefix') %></strong><span><%= application.install_question %></span></div>
+          <div class="copy-row">
+            <input class="input" id="release-install-answer" type="text" value="<%= application.install_answer || '' %>" readonly>
+            <button type="button" class="btn btn-secondary" data-copy-target="#release-install-answer" data-copy-status="#copy-status" data-copy-label="<%= t('release.answerCopied') %>"><%= t('common.copy') %></button>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary btn-block auth-share-bundle-btn"
+            data-copy-value="<%= t('release.copyBundleQuestionTemplate', { app: application.name + (release.display_version ? ' ' + release.display_version : ''), url: shareUrl, question: application.install_question || '', answer: application.install_answer || '' }) %>"
+            data-copy-status="#copy-status"
+            data-copy-label="<%= t('release.copyBundleQuestionCopied') %>"
+          ><%= t('release.copyBundleQuestionButton') %></button>
+        </div>
+      <% } %>
+
+      <p id="copy-status" class="feedback" role="status"></p>
+
+      <% if (!directInstallUrl) { %>
+        <p class="unavailable" role="alert"><%= t('release.iosHttpsRequiredAlert') %></p>
+      <% } else { %>
+        <a class="btn btn-accent btn-block" href="<%= directInstallUrl %>"><%= release.platform === 'android' ? t('release.adminDirectApk') : t('release.adminDirectIos') %></a>
+      <% } %>
+
+      <div class="notice-box">
+        <%= t('release.tokenNoticePrefix') %><%= application.show_history ? t('release.tokenNoticeHistoryOn') : t('release.tokenNoticeHistoryOff') %>
+      </div>
+    <% } %>
+    <p class="detail-link"><a href="<%= detailUrl %>"><%= t('release.adminDetailLink') %></a></p>
+  </aside>
+</div>
+<%- include('footer') %>

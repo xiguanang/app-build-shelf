@@ -1,0 +1,180 @@
+<%- include('header', { hideChrome: true }) %>
+<main class="install-page xgn-bg-tech-grid">
+  <div class="install-shell">
+    <header class="install-topbar">
+      <div class="install-brand">
+        <img class="brand-logo<%= brandLogo.isWide ? ' brand-logo--wide' : '' %>" src="<%= brandLogo.src %>" alt="<%= brandLogo.showSiteName ? '' : siteName %>">
+        <% if (brandLogo.showSiteName) { %><span class="brand-name"><%= siteName %></span><% } %>
+      </div>
+      <span class="install-auth-pill install-auth-pill--<%= application.install_auth_type %>"><%= authTypeLabel(application.install_auth_type) %></span>
+    </header>
+
+    <div class="inapp-banner" data-inapp-banner hidden role="alert">
+      <strong><%= t('install.inAppBannerStrong') %></strong><%= t('install.inAppBannerBody') %>
+    </div>
+
+    <% if (!unlocked) { %>
+      <section class="install-card install-gate" aria-label="<%= t('install.gateAria') %>">
+        <div class="install-hero install-hero--compact">
+          <div class="install-avatar" aria-hidden="true"><%= Array.from((application.name || '').trim())[0] || 'A' %></div>
+          <h1 class="install-title"><%= application.name %></h1>
+          <div class="install-badges">
+            <span class="release-platform release-platform--<%= platform %>"><%= platform === 'ios' ? 'iOS' : 'Android' %></span>
+            <span class="count-badge"><%= authTypeLabel(application.install_auth_type) %></span>
+          </div>
+          <p class="install-subtitle">
+            <%= application.install_auth_type === 'password' ? t('install.gatePasswordSub') : t('install.gateQuestionSub') %>
+          </p>
+        </div>
+
+        <form class="install-gate-form" data-json action="/api/s/<%= releaseId %>/verify" method="post">
+          <% if (application.install_auth_type === 'password') { %>
+            <label class="field">
+              <span class="field-label"><%= t('install.passwordLabel') %></span>
+              <div class="password-wrap">
+                <input class="input" type="password" name="credential" placeholder="<%= t('install.passwordPlaceholder') %>" autocomplete="off" required autofocus>
+                <button type="button" class="password-toggle" data-toggle-password><%= t('common.show') %></button>
+              </div>
+            </label>
+          <% } else { %>
+            <div class="install-question-box">
+              <div class="install-question-label"><%= t('install.questionLabel') %></div>
+              <div class="install-question-text"><%= application.install_question %></div>
+            </div>
+            <label class="field">
+              <span class="field-label"><%= t('install.answerLabel') %> <span class="field-optional"><%= t('apps.caseSensitiveRule') %></span></span>
+              <input class="input" type="text" name="credential" placeholder="<%= t('install.answerPlaceholder') %>" autocomplete="off" required autofocus>
+            </label>
+          <% } %>
+          <button class="btn btn-primary btn-block btn-lg" type="submit"><%= t('install.verifySubmit') %></button>
+          <p class="feedback" role="status" aria-live="polite"></p>
+        </form>
+        <p class="install-gate-foot"><%= t('install.gateFoot') %></p>
+      </section>
+    <% } else { %>
+      <section class="install-card" aria-label="<%= t('install.infoAria') %>">
+        <div class="install-hero">
+          <div class="install-avatar" aria-hidden="true"><%= Array.from((application.name || '').trim())[0] || 'A' %></div>
+          <h1 class="install-title"><%= application.name %></h1>
+          <div class="install-badges">
+            <span class="release-platform release-platform--<%= release.platform %>">
+              <svg class="release-platform-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+                <% if (release.platform === 'ios') { %>
+                  <g fill="currentColor"><path d="M15.079 5.999l.239 .012c1.43 .097 3.434 1.013 4.508 2.586a1 1 0 0 1 -.344 1.44c-.05 .028 -.372 .158 -.497 .217a4.15 4.15 0 0 0 -.722 .431c-.614 .461 -.948 1.009 -.942 1.694c.01 .885 .339 1.454 .907 1.846c.208 .143 .436 .253 .666 .33c.126 .043 .426 .116 .444 .122a1 1 0 0 1 .662 .942c0 2.621 -3.04 6.381 -5.286 6.381c-.79 0 -1.272 -.091 -1.983 -.315l-.098 -.031c-.463 -.146 -.702 -.192 -1.133 -.192c-.52 0 -.863 .06 -1.518 .237l-.197 .053c-.575 .153 -.964 .226 -1.5 .248c-2.749 0 -5.285 -5.093 -5.285 -9.072c0 -3.87 1.786 -6.92 5.286 -6.92c.297 0 .598 .045 .909 .128c.403 .107 .774 .26 1.296 .508c.787 .374 .948 .44 1.009 .44h.016c.03 -.003 .128 -.047 1.056 -.457c1.061 -.467 1.864 -.685 2.746 -.616l-.24 -.012z"/>
+                  <path d="M14 1a1 1 0 0 1 1 1a3 3 0 0 1 -3 3a1 1 0 0 1 -1 -1a3 3 0 0 1 3 -3z"/></g>
+                <% } else { %>
+                  <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l0 6"/>
+                  <path d="M20 10l0 6"/>
+                  <path d="M7 9h10v8a1 1 0 0 1 -1 1h-8a1 1 0 0 1 -1 -1v-8a5 5 0 0 1 10 0"/>
+                  <path d="M8 3l1 2"/>
+                  <path d="M16 3l-1 2"/>
+                  <path d="M9 18l0 3"/>
+                  <path d="M15 18l0 3"/></g>
+                <% } %>
+              </svg>
+              <%= release.platform === 'ios' ? 'iOS' : 'Android' %>
+            </span>
+            <% if (release.environment) { %><span class="release-badge release-badge--<%= release.environment %>"><%= release.environment %></span><% } %>
+            <% if (release.build_tag) { %><span class="release-badge release-badge--<%= release.build_tag %>"><%= release.build_tag %></span><% } %>
+          </div>
+          <p class="install-meta-line">
+            <span><%= t('install.versionPrefix', { version: release.display_version || t('common.noVersionShort') }) %></span>
+            <span class="release-meta-sep" aria-hidden="true">·</span>
+            <span><%= t('install.buildPrefix', { version: release.build_version || t('common.unspecified') }) %></span>
+            <span class="release-meta-sep" aria-hidden="true">·</span>
+            <span><%= formatSize(release.size_bytes) %></span>
+          </p>
+          <p class="install-time"><%= t('install.updatedAt', { time: formatTime(release.published_at) }) %></p>
+
+          <div class="install-action-wrap">
+            <% if (!available) { %>
+              <p class="unavailable" role="alert"><%= t('install.fileUnavailable') %></p>
+            <% } else if (!installActionUrl) { %>
+              <p class="unavailable" role="alert"><%= t('release.iosHttpsRequiredAlert') %></p>
+            <% } else { %>
+              <a class="btn btn-accent btn-lg btn-block install-primary-btn" href="<%= installActionUrl %>">
+                <%= release.platform === 'android' ? t('install.downloadApkButton') : t('install.installIosButton') %>
+              </a>
+              <p class="field-hint install-hint">
+                <%= release.platform === 'android' ? t('install.androidHint') : t('install.iosHint') %>
+              </p>
+            <% } %>
+          </div>
+        </div>
+
+        <div class="install-details">
+          <div class="install-section">
+            <h2 class="install-section-title"><%= t('install.notesTitle') %></h2>
+            <div class="notes-content"><%= release.release_notes || t('common.noReleaseNotes') %></div>
+          </div>
+
+          <div class="install-section">
+            <h2 class="install-section-title"><%= t('install.packageInfoTitle') %></h2>
+            <dl class="meta-grid">
+              <div class="meta-item">
+                <dt><%= t('install.filenameLabel') %></dt>
+                <dd class="is-mono"><%= release.original_filename %></dd>
+              </div>
+              <div class="meta-item">
+                <dt><%= t('install.packageSizeLabel') %></dt>
+                <dd class="is-mono"><%= formatSize(release.size_bytes) %></dd>
+              </div>
+              <% if (release.platform === 'ios' && release.bundle_id) { %>
+                <div class="meta-item meta-item--full">
+                  <dt>iOS Bundle ID</dt>
+                  <dd class="is-mono"><%= release.bundle_id %></dd>
+                </div>
+              <% } %>
+            </dl>
+          </div>
+
+          <% if (available) { %>
+            <div class="install-section install-qr-section">
+              <h2 class="install-section-title"><%= t('install.qrTitle') %></h2>
+              <div class="qr-stage">
+                <div class="qr-box">
+                  <img class="qr" src="/s/<%= release.id %>/qr" alt="<%= t('install.qrAlt') %>" width="168" height="168">
+                </div>
+                <p class="qr-caption"><%= t('install.qrCaption') %></p>
+              </div>
+            </div>
+          <% } %>
+        </div>
+      </section>
+
+      <% if (application.show_history && historyReleases.length) { %>
+        <section class="install-card install-history" aria-label="<%= t('install.historyAria') %>">
+          <div class="panel-head">
+            <h2 class="panel-title"><%= t('install.historyTitle') %></h2>
+            <span class="count-badge"><%= t(historyReleases.length === 1 ? 'install.historyCountOne' : 'install.historyCountMany', { count: historyReleases.length }) %></span>
+          </div>
+          <div class="install-history-list">
+            <% historyReleases.forEach(item => { %>
+              <a class="install-history-item<%= item.id === release.id ? ' is-current' : '' %>" href="/s/<%= item.id %>">
+                <div class="install-history-main">
+                  <div class="install-history-head">
+                    <strong><%= item.display_version || t('common.noVersion') %></strong>
+                    <span class="release-platform release-platform--<%= item.platform %>"><%= item.platform === 'ios' ? 'iOS' : 'Android' %></span>
+                    <% if (item.environment) { %><span class="release-badge release-badge--<%= item.environment %>"><%= item.environment %></span><% } %>
+                    <% if (item.id === release.id) { %><span class="count-badge count-badge--brand"><%= t('install.currentReleaseBadge') %></span><% } %>
+                  </div>
+                  <div class="install-history-meta">
+                    <span><%= t('install.buildPrefix', { version: item.build_version || t('common.unspecified') }) %></span>
+                    <span>·</span>
+                    <span><%= formatSize(item.size_bytes) %></span>
+                    <span>·</span>
+                    <time><%= formatTime(item.published_at) %></time>
+                  </div>
+                </div>
+                <span class="app-card-arrow" aria-hidden="true">→</span>
+              </a>
+            <% }); %>
+          </div>
+        </section>
+      <% } %>
+    <% } %>
+
+    <p class="auth-outer-footer"><%= siteFooter %></p>
+  </div>
+</main>
+<%- include('footer', { hideChrome: true }) %>

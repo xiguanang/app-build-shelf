@@ -1,0 +1,34 @@
+# macOS and editor files
+.DS_Store
+._*
+.idea/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies and generated output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Runtime data, backups, and installation packages
+/data1/
+/data/
+/backups/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.apk
+*.ipa
+*.aab
+
+# Local task artifacts and caches
+.tmp/
+.cache/

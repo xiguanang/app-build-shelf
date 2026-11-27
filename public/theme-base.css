@@ -1,0 +1,56 @@
+/**
+ * 西瓜馕品牌基础视觉底座（Xiguanang Base Tokens）
+ * 职责：定义跨主题共享的非色彩基础 Token（字体栈、圆角层级）及自动跟随当前主题换肤的纹理辅助类。
+ * 使用方式：先引入本文件，再引入任一主题文件（如 theme-teal-tech.css）。
+ */
+
+:root {
+  /* 字体栈 */
+  --xgn-font-sans: "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --xgn-font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+
+  /* 圆角层级 */
+  --xgn-radius-sm: 8px;
+  --xgn-radius-md: 12px;
+  --xgn-radius-lg: 18px;
+  --xgn-radius-xl: 20px;
+  --xgn-radius-tile: 32px;
+  --xgn-radius-pill: 999px;
+}
+
+/* 跨主题纹理辅助类（颜色自动读取当前激活主题变量） */
+.xgn-bg-hero-dots {
+  background-color: var(--xgn-brand-deep);
+  background-image:
+    radial-gradient(var(--xgn-dot-color) 1.2px, transparent 1.2px),
+    var(--xgn-grad-hero);
+  background-size: 22px 22px, 100% 100%;
+}
+
+.xgn-bg-tech-grid {
+  background-color: var(--xgn-surface-grid);
+  background-image:
+    linear-gradient(to right, var(--xgn-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--xgn-grid-line) 1px, transparent 1px);
+  background-size: 31px 31px;
+}
+
+.xgn-marker-highlight {
+  position: relative;
+  display: inline-block;
+  color: var(--xgn-brand-text);
+  z-index: 1;
+  padding: 0 6px;
+}
+
+.xgn-marker-highlight::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: 0.1em;
+  height: 0.34em;
+  background: var(--xgn-marker-bg);
+  border-radius: 6px;
+  z-index: -1;
+}

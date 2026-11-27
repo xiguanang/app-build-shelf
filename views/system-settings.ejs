@@ -1,0 +1,127 @@
+<%- include('header') %>
+<nav class="breadcrumb" aria-label="<%= t('common.breadcrumbAria') %>">
+  <a href="/apps"><%= t('common.appsNav') %></a>
+  <span class="breadcrumb-sep">/</span>
+  <span><%= title %></span>
+</nav>
+<section class="page-header">
+  <div class="page-header-main">
+    <div class="page-title-row">
+      <h1 class="page-title"><%= title %></h1>
+    </div>
+    <p class="page-subtitle"><%= t('systemSettings.subtitle') %></p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-secondary" href="/apps"><%= t('systemSettings.backToApps') %></a>
+  </div>
+</section>
+<div class="settings-layout">
+  <nav class="settings-nav" aria-label="<%= t('settings.navAria') %>">
+    <a href="#settings-site"><%= t('systemSettings.navSite') %></a>
+    <a href="#settings-runtime"><%= t('systemSettings.navRuntime') %></a>
+    <a href="#settings-account"><%= t('systemSettings.navAccount') %></a>
+  </nav>
+  <div class="settings-content">
+    <section class="panel management" id="settings-site" aria-label="<%= t('systemSettings.siteAria') %>">
+      <div class="panel-head">
+        <h2 class="panel-title"><%= t('systemSettings.siteTitle') %></h2>
+      </div>
+      <form data-json data-edit data-method="PATCH" action="/api/settings">
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.siteNameLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
+          <input class="input" type="text" name="site_name" value="<%= settings.site_name || '' %>" placeholder="<%= defaultSiteName %>" maxlength="80">
+          <span class="field-hint"><%= t('systemSettings.siteNameHint', { fallback: defaultSiteName }) %></span>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.siteFooterLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
+          <input class="input" type="text" name="site_footer" value="<%= settings.site_footer || '' %>" placeholder="<%= defaultSiteFooter %>" maxlength="200">
+          <span class="field-hint"><%= t('systemSettings.siteFooterHint', { fallback: defaultSiteFooter }) %></span>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.logoShowNameLabel') %></span>
+          <select class="select" name="site_logo_show_name" aria-label="<%= t('systemSettings.logoShowNameLabel') %>">
+            <option value="auto" <%= settings.site_logo_show_name === null ? 'selected' : '' %>><%= t('systemSettings.logoShowNameAuto') %></option>
+            <option value="true" <%= settings.site_logo_show_name === true ? 'selected' : '' %>><%= t('systemSettings.logoShowNameShow') %></option>
+            <option value="false" <%= settings.site_logo_show_name === false ? 'selected' : '' %>><%= t('systemSettings.logoShowNameHide') %></option>
+          </select>
+          <span class="field-hint"><%= t(logoIsWide ? 'systemSettings.logoShowNameHintWide' : 'systemSettings.logoShowNameHintSquare') %></span>
+        </label>
+        <button class="btn btn-primary" type="submit"><%= t('systemSettings.saveSiteSubmit') %></button>
+        <p class="feedback" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="panel management" id="settings-runtime" aria-label="<%= t('systemSettings.runtimeAria') %>">
+      <div class="panel-head">
+        <h2 class="panel-title"><%= t('systemSettings.runtimeTitle') %></h2>
+      </div>
+      <form data-json data-edit data-method="PATCH" action="/api/settings">
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.publicBaseUrlLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
+          <input class="input" type="url" name="public_base_url" value="<%= settings.public_base_url || '' %>" placeholder="<%= t('setup.publicBaseUrlPlaceholder') %>">
+          <span class="field-hint"><%= t('systemSettings.publicBaseUrlHint') %></span>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.allowedOriginsLabel') %></span>
+          <textarea class="textarea" name="allowed_origins" rows="3" required><%= settings.allowed_origins.join('\n') %></textarea>
+          <span class="field-hint"><%= t('systemSettings.allowedOriginsHint') %></span>
+          <% if (envAllowedOrigins.length) { %>
+            <span class="field-hint"><%= t('systemSettings.envAllowedOriginsNote', { origins: envAllowedOrigins.join(', ') }) %></span>
+          <% } %>
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label"><%= t('systemSettings.maxPackageMbLabel') %></span>
+            <input class="input" type="number" name="max_package_mb" value="<%= maxPackageMb %>" min="1" max="10240" step="1" required>
+            <span class="field-hint"><%= t('systemSettings.maxPackageMbHint') %></span>
+          </label>
+          <label class="field">
+            <span class="field-label"><%= t('systemSettings.sessionTtlDaysLabel') %></span>
+            <input class="input" type="number" name="session_ttl_days" value="<%= sessionTtlDays %>" min="1" max="365" step="1" required>
+            <span class="field-hint"><%= t('systemSettings.sessionTtlDaysHint') %></span>
+          </label>
+        </div>
+        <button class="btn btn-primary" type="submit"><%= t('systemSettings.saveRuntimeSubmit') %></button>
+        <p class="feedback" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="panel management" id="settings-account" aria-label="<%= t('systemSettings.accountAria') %>">
+      <div class="panel-head">
+        <h2 class="panel-title"><%= t('systemSettings.accountTitle') %></h2>
+      </div>
+      <form data-json action="/api/settings/credentials" method="post">
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.usernameLabel') %></span>
+          <input class="input" type="text" name="username" value="<%= settings.admin_username %>" autocomplete="username" maxlength="64" required>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.currentPasswordLabel') %></span>
+          <div class="password-wrap">
+            <input class="input" type="password" name="currentPassword" placeholder="<%= t('systemSettings.currentPasswordPlaceholder') %>" autocomplete="current-password" required>
+            <button type="button" class="password-toggle" data-toggle-password><%= t('common.show') %></button>
+          </div>
+          <span class="field-hint"><%= t('systemSettings.currentPasswordHint') %></span>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.newPasswordLabel') %> <span class="field-optional"><%= t('systemSettings.newPasswordOptional') %></span></span>
+          <div class="password-wrap">
+            <input class="input" type="password" name="newPassword" placeholder="<%= t('systemSettings.newPasswordPlaceholder') %>" autocomplete="new-password" minlength="8">
+            <button type="button" class="password-toggle" data-toggle-password><%= t('common.show') %></button>
+          </div>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.confirmPasswordLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
+          <div class="password-wrap">
+            <input class="input" type="password" name="confirmPassword" placeholder="<%= t('systemSettings.confirmPasswordPlaceholder') %>" autocomplete="new-password" minlength="8">
+            <button type="button" class="password-toggle" data-toggle-password><%= t('common.show') %></button>
+          </div>
+        </label>
+        <p class="field-hint"><%= t('systemSettings.accountReloginHint') %></p>
+        <button class="btn btn-primary" type="submit"><%= t('systemSettings.saveAccountSubmit') %></button>
+        <p class="feedback" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </div>
+</div>
+<%- include('footer') %>
