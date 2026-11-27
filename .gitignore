@@ -18,7 +18,6 @@ coverage/
 *.log
 
 # Runtime data, backups, and installation packages
-/data1/
 /data/
 /backups/
 *.sqlite
