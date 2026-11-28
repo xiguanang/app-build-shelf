@@ -187,10 +187,11 @@ export class Storage {
       }
       if (failure) throw failure;
       if (files !== 1 || !size) throw httpError(400, 'PACKAGE_REQUIRED', 'error.packageRequired');
+      const sys = this.store.system();
       const platform = extname(filename).toLowerCase() === '.ipa' ? 'ios' : 'android';
       const environment = text(fields.environment);
       const buildTag = text(fields.build_tag);
-      if ((environment && !['qa', 'stage'].includes(environment)) || (buildTag && !['preview', 'development', 'adhoc'].includes(buildTag))) {
+      if ((environment && !sys.environments.includes(environment)) || (buildTag && !sys.build_tags.includes(buildTag))) {
         throw httpError(400, 'INVALID_TAG', 'error.invalidTag');
       }
       const buildVersion = text(fields.build_version);

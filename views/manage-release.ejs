@@ -3,17 +3,25 @@
     <h2 class="panel-title"><%= t('manageRelease.infoTitle') %></h2>
   </div>
   <form data-json data-edit data-method="PATCH" action="/api/releases/<%= release.id %>">
+    <%
+      const hasLegacyEnv = Boolean(release.environment && !environments.includes(release.environment));
+      const hasLegacyTag = Boolean(release.build_tag && !buildTags.includes(release.build_tag));
+    %>
     <div class="form-pair">
       <label class="field">
         <span class="field-label"><%= t('app.environmentLabel') %></span>
         <select class="select" name="environment" aria-label="<%= t('app.environmentLabel') %>">
-          <% ['', 'qa', 'stage'].forEach(value => { %><option value="<%= value %>" <%= (release.environment || '') === value ? 'selected' : '' %>><%= value || t('common.unspecified') %></option><% }); %>
+          <option value="" <%= !release.environment ? 'selected' : '' %>><%= t('common.unspecified') %></option>
+          <% if (hasLegacyEnv) { %><option value="<%= release.environment %>" selected><%= t('manageRelease.legacyOption', { value: release.environment }) %></option><% } %>
+          <% environments.forEach(value => { %><option value="<%= value %>" <%= release.environment === value ? 'selected' : '' %>><%= value %></option><% }); %>
         </select>
       </label>
       <label class="field">
         <span class="field-label"><%= t('app.buildTagLabel') %></span>
         <select class="select" name="build_tag" aria-label="<%= t('app.buildTagLabel') %>">
-          <% ['', 'preview', 'development', 'adhoc'].forEach(value => { %><option value="<%= value %>" <%= (release.build_tag || '') === value ? 'selected' : '' %>><%= value || t('common.unspecified') %></option><% }); %>
+          <option value="" <%= !release.build_tag ? 'selected' : '' %>><%= t('common.unspecified') %></option>
+          <% if (hasLegacyTag) { %><option value="<%= release.build_tag %>" selected><%= t('manageRelease.legacyOption', { value: release.build_tag }) %></option><% } %>
+          <% buildTags.forEach(value => { %><option value="<%= value %>" <%= release.build_tag === value ? 'selected' : '' %>><%= value %></option><% }); %>
         </select>
       </label>
     </div>

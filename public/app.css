@@ -990,8 +990,15 @@ textarea:focus-visible {
   border-color: #f3dbb2;
 }
 
+.release-badge--env-custom {
+  background: #eef6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
 .release-badge--qa::before,
-.release-badge--stage::before {
+.release-badge--stage::before,
+.release-badge--env-custom::before {
   content: "";
   width: 5px;
   height: 5px;
@@ -1015,6 +1022,12 @@ textarea:focus-visible {
   background: var(--xgn-alert-soft);
   color: var(--xgn-alert-text);
   border-color: var(--xgn-alert-border);
+}
+
+.release-badge--tag-custom {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
 }
 
 .release-badge--empty {

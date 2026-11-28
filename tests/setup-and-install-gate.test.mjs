@@ -594,3 +594,188 @@ test('admin system settings page updates branding, runtime limits, origin anti-l
   assert.equal((await s.req('/api/auth/login', { method: 'POST', body: { username: 'root-admin', password: 'admin-secret-123' } })).status, 401);
   assert.equal((await s.req('/api/auth/login', { method: 'POST', body: { username: 'root-admin', password: 'brand-new-pass-2026' } })).status, 200);
 });
+
+test('custom release environments and build tags work across /setup, /settings, upload, badge rendering and legacy release edits', async t => {
+  const s = await bootService(t, { initialized: false });
+
+  // 1. /setup 默认预填推荐值
+  const setupHtml = await (await s.req('/setup')).text();
+  assert.match(setupHtml, /name="environments" value="qa, stage"/);
+  assert.match(setupHtml, /name="build_tags" value="preview, development, adhoc"/);
+
+  // 2. /api/setup 校验：禁止留空、中文逗号/非英文字符、数字或符号开头、超长或超过 20 项
+  const baseSetup = {
+    username: 'admin',
+    password: 'password-123',
+    confirmPassword: 'password-123',
+    allowed_origins: 'http://localhost:3000',
+  };
+  for (const [badEnv, expectedCode] of [
+    ['', 'ENVIRONMENTS_REQUIRED'],
+    [' , \n ', 'ENVIRONMENTS_REQUIRED'],
+    ['qa，stage', 'INVALID_ENVIRONMENTS'],
+    ['测试, stage', 'INVALID_ENVIRONMENTS'],
+    ['qa env', 'INVALID_ENVIRONMENTS'],
+    ['1qa', 'INVALID_ENVIRONMENTS'],
+    ['-leading-dash', 'INVALID_ENVIRONMENTS'],
+    ['a'.repeat(33), 'INVALID_ENVIRONMENTS'],
+    [Array.from({ length: 21 }, (_, i) => `env${i}`).join(','), 'INVALID_ENVIRONMENTS'],
+  ]) {
+    const res = await s.req('/api/setup', { method: 'POST', body: { ...baseSetup, environments: badEnv } });
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.equal(body.error.code, expectedCode);
+    if (expectedCode === 'INVALID_ENVIRONMENTS') {
+      assert.match(body.error.message, /请使用英文逗号分隔/);
+      assert.match(body.error.message, /英文字母开头/);
+    }
+  }
+  for (const [badTag, expectedCode] of [
+    ['', 'BUILD_TAGS_REQUIRED'],
+    ['preview，adhoc', 'INVALID_BUILD_TAGS'],
+    ['灰度', 'INVALID_BUILD_TAGS'],
+    ['9beta', 'INVALID_BUILD_TAGS'],
+    ['.dotstart', 'INVALID_BUILD_TAGS'],
+  ]) {
+    const res = await s.req('/api/setup', { method: 'POST', body: { ...baseSetup, build_tags: badTag } });
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.equal(body.error.code, expectedCode);
+    if (expectedCode === 'INVALID_BUILD_TAGS') {
+      assert.match(body.error.message, /请使用英文逗号分隔/);
+      assert.match(body.error.message, /英文字母开头/);
+    }
+  }
+
+  // 3. 使用自定义英文环境与构建标签完成初始化（自动去重并保留填写顺序）
+  const initRes = await s.req('/api/setup', {
+    method: 'POST',
+    body: {
+      ...baseSetup,
+      public_base_url: 'https://apps.example.com',
+      environments: 'dev, uat-1, prod_2, dev',
+      build_tags: 'nightly, rc.1',
+    },
+  });
+  assert.equal(initRes.status, 201);
+  const cookie = initRes.headers.get('set-cookie').split(';')[0];
+  assert.deepEqual(s.store.system().environments, ['dev', 'uat-1', 'prod_2']);
+  assert.deepEqual(s.store.system().build_tags, ['nightly', 'rc.1']);
+
+  const appRes = await s.req('/api/apps', {
+    method: 'POST',
+    cookie,
+    body: { name: 'Custom Tag App', show_history: true },
+  });
+  const createdApp = (await appRes.json()).app;
+
+  // 应用详情上传表单下拉框动态渲染自定义选项，不再包含已替换的默认项
+  const appPageHtml = await (await s.req(`/apps/${createdApp.id}`, { cookie })).text();
+  assert.match(appPageHtml, /<option value="uat-1">uat-1<\/option>/);
+  assert.match(appPageHtml, /<option value="rc\.1">rc\.1<\/option>/);
+  assert.doesNotMatch(appPageHtml, /<option value="adhoc">/);
+
+  // 上传不在当前配置中的旧默认项被拒绝
+  const rejectedDefaultUpload = await s.req(`/api/apps/${createdApp.id}/releases`, {
+    method: 'POST',
+    cookie,
+    body: makeUpload('apk-bytes', 'bad.apk', { environment: 'qa', build_tag: 'adhoc' }),
+  });
+  assert.equal(rejectedDefaultUpload.status, 400);
+  assert.equal((await rejectedDefaultUpload.json()).error.code, 'INVALID_TAG');
+
+  // 上传自定义英文标签成功入库（验证 SQLite 无硬编码枚举拦截）并渲染自定义安全徽章类
+  const okUpload = await s.req(`/api/apps/${createdApp.id}/releases`, {
+    method: 'POST',
+    cookie,
+    body: makeUpload('apk-bytes', 'custom.apk', {
+      environment: 'uat-1',
+      build_tag: 'rc.1',
+      display_version: '2.1.0',
+      release_notes: '初始说明',
+    }),
+  });
+  assert.equal(okUpload.status, 201);
+  const { release } = await okUpload.json();
+  assert.equal(release.environment, 'uat-1');
+  assert.equal(release.build_tag, 'rc.1');
+
+  for (const pageUrl of [`/apps/${createdApp.id}`, `/releases/${release.id}`, `/s/${release.id}`]) {
+    const html = await (await s.req(pageUrl, { cookie })).text();
+    assert.match(html, /release-badge--env-custom">uat-1<\/span>/);
+  }
+  const installHtml = await (await s.req(`/s/${release.id}`)).text();
+  assert.match(installHtml, /release-badge--tag-custom">rc\.1<\/span>/);
+
+  // 4. 系统设置页动态修改选项（拒绝清空与中文，支持换行分隔）
+  assert.equal((await s.req('/api/settings', { method: 'PATCH', cookie, body: { environments: '' } })).status, 400);
+  assert.equal((await s.req('/api/settings', { method: 'PATCH', cookie, body: { build_tags: '内测' } })).status, 400);
+
+  const patchRes = await s.req('/api/settings', {
+    method: 'PATCH',
+    cookie,
+    body: {
+      environments: 'staging\nprod',
+      build_tags: 'release',
+    },
+  });
+  assert.equal(patchRes.status, 200);
+  const patchedSettings = (await patchRes.json()).settings;
+  assert.deepEqual(patchedSettings.environments, ['staging', 'prod']);
+  assert.deepEqual(patchedSettings.build_tags, ['release']);
+
+  // 5. 修改配置后：新上传不可再选已移除的旧标签 uat-1 / rc.1，仅允许新配置项或留空
+  const oldTagNewUpload = await s.req(`/api/apps/${createdApp.id}/releases`, {
+    method: 'POST',
+    cookie,
+    body: makeUpload('apk-2', 'old.apk', { environment: 'uat-1', build_tag: 'release' }),
+  });
+  assert.equal(oldTagNewUpload.status, 400);
+
+  const newTagUpload = await s.req(`/api/apps/${createdApp.id}/releases`, {
+    method: 'POST',
+    cookie,
+    body: makeUpload('apk-3', 'new.apk', { environment: 'staging', build_tag: 'release' }),
+  });
+  assert.equal(newTagUpload.status, 201);
+
+  // 6. 历史旧值兼容：已发布的 uat-1 / rc.1 原样展示，发版设置回显「历史标签」且允许保留原值编辑其他字段
+  const legacyEditHtml = await (await s.req(`/releases/${release.id}/settings`, { cookie })).text();
+  assert.match(legacyEditHtml, /<option value="uat-1" selected>uat-1（历史标签）<\/option>/);
+  assert.match(legacyEditHtml, /<option value="rc\.1" selected>rc\.1（历史标签）<\/option>/);
+
+  const keepLegacyEdit = await s.req(`/api/releases/${release.id}`, {
+    method: 'PATCH',
+    cookie,
+    body: {
+      environment: 'uat-1',
+      build_tag: 'rc.1',
+      release_notes: '保留历史标签仅改说明',
+    },
+  });
+  assert.equal(keepLegacyEdit.status, 200);
+  const keptRelease = (await keepLegacyEdit.json()).release;
+  assert.equal(keptRelease.environment, 'uat-1');
+  assert.equal(keptRelease.build_tag, 'rc.1');
+  assert.equal(keptRelease.release_notes, '保留历史标签仅改说明');
+
+  // 试图改为既非当前配置也非该条记录原值的未知标签仍被拒绝
+  const unknownLegacyEdit = await s.req(`/api/releases/${release.id}`, {
+    method: 'PATCH',
+    cookie,
+    body: { environment: 'unknown-env' },
+  });
+  assert.equal(unknownLegacyEdit.status, 400);
+  assert.equal((await unknownLegacyEdit.json()).error.code, 'INVALID_TAG');
+
+  // 允许将历史记录切换为新配置项或清空为未指定
+  const migrateLegacyEdit = await s.req(`/api/releases/${release.id}`, {
+    method: 'PATCH',
+    cookie,
+    body: { environment: 'prod', build_tag: '' },
+  });
+  assert.equal(migrateLegacyEdit.status, 200);
+  const migrated = (await migrateLegacyEdit.json()).release;
+  assert.equal(migrated.environment, 'prod');
+  assert.equal(migrated.build_tag, null);
+});

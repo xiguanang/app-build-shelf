@@ -79,7 +79,7 @@
         <div class="settings-release-head">
           <h3><%= row.display_version || t('common.noVersion') %></h3>
           <span class="release-platform release-platform--<%= row.platform %>"><%= row.platform === 'ios' ? 'iOS' : 'Android' %></span>
-          <% if (row.environment) { %><span class="release-badge release-badge--<%= row.environment %>"><%= row.environment %></span><% } %>
+          <% if (row.environment) { %><span class="release-badge <%= envBadgeClass(row.environment) %>"><%= row.environment %></span><% } %>
         </div>
         <p class="field-hint"><%= t('manageApp.releaseSummary', { env: row.environment || t('common.unspecifiedEnv'), build: row.build_version || t('common.unspecified'), time: formatTime(row.published_at) }) %></p>
       </div>

@@ -8,6 +8,8 @@ import { rateLimit } from 'express-rate-limit';
 import QRCode from 'qrcode';
 import type { Config } from './config.ts';
 import {
+  DEFAULT_BUILD_TAGS,
+  DEFAULT_ENVIRONMENTS,
   MAX_PACKAGE_MIB_LIMIT,
   MAX_SESSION_TTL_DAYS,
   MAX_SITE_FOOTER_LENGTH,
@@ -15,6 +17,7 @@ import {
   isValidHttpOrigin,
   parseAllowedOrigins,
   parsePublicBaseUrl,
+  parseReleaseTagOptions,
   parseSiteLogoShowName,
   parseSiteText,
   publicOrigin,
@@ -90,6 +93,9 @@ export function createApp(options?: AppOptions): Express {
     ...(maxAgeSeconds !== undefined ? { maxAge: maxAgeSeconds * 1000 } : {}),
   });
 
+  const BUILTIN_ENV_BADGES = new Set(['qa', 'stage']);
+  const BUILTIN_TAG_BADGES = new Set(['preview', 'development', 'adhoc']);
+
   const sanitizeSystemSettings = (record: SystemSettingsRecord) => ({
     admin_username: record.admin_username,
     site_name: record.site_name,
@@ -97,6 +103,8 @@ export function createApp(options?: AppOptions): Express {
     site_logo_show_name: record.site_logo_show_name,
     public_base_url: record.public_base_url,
     allowed_origins: record.allowed_origins,
+    environments: record.environments,
+    build_tags: record.build_tags,
     max_package_bytes: record.max_package_bytes,
     session_ttl_seconds: record.session_ttl_seconds,
     initialized_at: record.initialized_at,
@@ -126,6 +134,12 @@ export function createApp(options?: AppOptions): Express {
     res.locals.siteName = sys?.site_name || t('site.defaultName');
     res.locals.siteFooter = sys?.site_footer || t('site.defaultFooter');
     res.locals.brandLogo = resolveBrandLogo(brandLogoBase, sys?.site_logo_show_name ?? null);
+    res.locals.environments = sys ? sys.environments : [...DEFAULT_ENVIRONMENTS];
+    res.locals.buildTags = sys ? sys.build_tags : [...DEFAULT_BUILD_TAGS];
+    res.locals.envBadgeClass = (value: string | null) =>
+      !value ? 'release-badge--empty' : BUILTIN_ENV_BADGES.has(value) ? `release-badge--${value}` : 'release-badge--env-custom';
+    res.locals.tagBadgeClass = (value: string | null) =>
+      !value ? 'release-badge--empty' : BUILTIN_TAG_BADGES.has(value) ? `release-badge--${value}` : 'release-badge--tag-custom';
     res.locals.passwordResetEnabled = config.passwordResetEnabled;
     res.locals.formatTime = (value: string | null) => formatDateTime(value, config.locale, config.timeZone);
     res.locals.formatSize = (value: number) => `${(value / 1048576).toFixed(2)} MiB`;
@@ -156,6 +170,8 @@ export function createApp(options?: AppOptions): Express {
       hasExistingData: store.hasExistingData,
       defaultSiteName: t('site.defaultName'),
       defaultSiteFooter: t('site.defaultFooter'),
+      defaultEnvironments: DEFAULT_ENVIRONMENTS.join(', '),
+      defaultBuildTags: DEFAULT_BUILD_TAGS.join(', '),
       envAllowedOrigins: config.envAllowedOrigins,
     });
   });
@@ -172,6 +188,12 @@ export function createApp(options?: AppOptions): Express {
     const siteFooter = parseSiteText(body.site_footer, MAX_SITE_FOOTER_LENGTH, 'INVALID_SITE_FOOTER', 'error.invalidSiteFooter');
     const siteLogoShowName = parseSiteLogoShowName(body.site_logo_show_name);
     const publicBaseUrl = parsePublicBaseUrl(body.public_base_url, config.production);
+    const environments = body.environments !== undefined
+      ? parseReleaseTagOptions(body.environments, 'environments')
+      : [...DEFAULT_ENVIRONMENTS];
+    const buildTags = body.build_tags !== undefined
+      ? parseReleaseTagOptions(body.build_tags, 'build_tags')
+      : [...DEFAULT_BUILD_TAGS];
 
     const requestOrigin = req.headers.origin;
     let allowedOrigins: string[];
@@ -199,6 +221,8 @@ export function createApp(options?: AppOptions): Express {
       site_logo_show_name: siteLogoShowName,
       public_base_url: publicBaseUrl,
       allowed_origins: allowedOrigins,
+      environments,
+      build_tags: buildTags,
     });
     res.cookie(cookieName, await signSession(config, store), authCookieOptions(initialized.session_ttl_seconds));
     res.status(201).json({ initialized: true, username, returnTo: '/apps' });
@@ -330,6 +354,7 @@ export function createApp(options?: AppOptions): Express {
     const allowedKeys = [
       'site_name', 'site_footer', 'site_logo_show_name',
       'public_base_url', 'allowed_origins',
+      'environments', 'build_tags',
       'max_package_mb', 'max_package_bytes',
       'session_ttl_days', 'session_ttl_seconds',
     ];
@@ -356,6 +381,12 @@ export function createApp(options?: AppOptions): Express {
         throw httpError(400, 'CURRENT_ORIGIN_REQUIRED', 'error.currentOriginRequired', { origin: requestOrigin });
       }
       patch.allowed_origins = origins;
+    }
+    if ('environments' in body) {
+      patch.environments = parseReleaseTagOptions(body.environments, 'environments');
+    }
+    if ('build_tags' in body) {
+      patch.build_tags = parseReleaseTagOptions(body.build_tags, 'build_tags');
     }
     if ('max_package_bytes' in body) {
       patch.max_package_bytes = parseIntRange(body.max_package_bytes, 1, MAX_PACKAGE_MIB_LIMIT * 1048576, 'INVALID_MAX_PACKAGE_BYTES', 'error.invalidMaxPackageBytes');

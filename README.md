@@ -110,7 +110,7 @@ By default, `compose.yaml` binds `127.0.0.1:3000` for a reverse proxy running on
 
 ## Configuration
 
-`npm run dev` and `npm start` load `.env` from the working directory; existing process environment variables take precedence. Restart the service after changing infrastructure environment variables. Site name, footer, logo title visibility, public site URL, allowed admin origins, max upload size (MiB), and admin session lifetime (days) are persisted in SQLite and take effect immediately via `/setup` and **System Settings** (`/settings`).
+`npm run dev` and `npm start` load `.env` from the working directory; existing process environment variables take precedence. Restart the service after changing infrastructure environment variables. Site name, footer, logo title visibility, public site URL, allowed admin origins, release environments and build tags, max upload size (MiB), and admin session lifetime (days) are persisted in SQLite and take effect immediately via `/setup` and **System Settings** (`/settings`).
 
 | Variable | Description and default |
 | --- | --- |

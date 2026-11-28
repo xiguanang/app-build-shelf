@@ -11,7 +11,7 @@
     <div class="page-title-row">
       <h1 class="page-title"><%= application.name %> · <%= release.display_version || t('common.noVersion') %></h1>
       <span class="release-platform release-platform--<%= release.platform %>"><%= release.platform === 'ios' ? 'iOS' : 'Android' %></span>
-      <% if (release.environment) { %><span class="release-badge release-badge--<%= release.environment %>"><%= release.environment %></span><% } %>
+      <% if (release.environment) { %><span class="release-badge <%= envBadgeClass(release.environment) %>"><%= release.environment %></span><% } %>
       <span class="install-auth-pill install-auth-pill--<%= application.install_auth_type %>"><%= authTypeLabel(application.install_auth_type) %></span>
     </div>
     <p class="page-subtitle"><%= t('release.publishedSummary', { time: formatTime(release.published_at), build: release.build_version || t('common.unspecified'), size: formatSize(release.size_bytes) }) %></p>

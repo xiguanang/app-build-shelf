@@ -19,6 +19,7 @@
   <nav class="settings-nav" aria-label="<%= t('settings.navAria') %>">
     <a href="#settings-site"><%= t('systemSettings.navSite') %></a>
     <a href="#settings-runtime"><%= t('systemSettings.navRuntime') %></a>
+    <a href="#settings-tags"><%= t('systemSettings.navTags') %></a>
     <a href="#settings-account"><%= t('systemSettings.navAccount') %></a>
   </nav>
   <div class="settings-content">
@@ -82,6 +83,26 @@
           </label>
         </div>
         <button class="btn btn-primary" type="submit"><%= t('systemSettings.saveRuntimeSubmit') %></button>
+        <p class="feedback" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="panel management" id="settings-tags" aria-label="<%= t('systemSettings.tagsAria') %>">
+      <div class="panel-head">
+        <h2 class="panel-title"><%= t('systemSettings.tagsTitle') %></h2>
+      </div>
+      <form data-json data-edit data-method="PATCH" action="/api/settings">
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.environmentsLabel') %></span>
+          <input class="input" type="text" name="environments" value="<%= settings.environments.join(', ') %>" placeholder="<%= t('setup.environmentsPlaceholder') %>" required>
+          <span class="field-hint"><%= t('systemSettings.environmentsHint') %></span>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.buildTagsLabel') %></span>
+          <input class="input" type="text" name="build_tags" value="<%= settings.build_tags.join(', ') %>" placeholder="<%= t('setup.buildTagsPlaceholder') %>" required>
+          <span class="field-hint"><%= t('systemSettings.buildTagsHint') %></span>
+        </label>
+        <button class="btn btn-primary" type="submit"><%= t('systemSettings.saveTagsSubmit') %></button>
         <p class="feedback" role="status" aria-live="polite"></p>
       </form>
     </section>

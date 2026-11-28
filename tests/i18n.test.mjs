@@ -207,6 +207,7 @@ test('APP_LOCALE=en renders English pages, client i18n payload, UTC timestamps, 
 
   const systemSettingsHtml = await (await req('/settings', { cookie: adminCookie })).text();
   assert.match(systemSettingsHtml, /Site Branding/);
+  assert.match(systemSettingsHtml, /Release Environments &amp; Build Tags/);
   assert.match(systemSettingsHtml, /Administrator Account &amp; Password/);
   assert.doesNotMatch(systemSettingsHtml, /[\u4e00-\u9fff]/);
 

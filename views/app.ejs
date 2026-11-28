@@ -49,8 +49,8 @@
               </svg>
               <%= release.platform === 'ios' ? 'iOS' : 'Android' %>
             </span>
-            <span class="release-badge release-badge--<%= release.environment || 'empty' %>"><%= release.environment || t('common.unspecifiedEnv') %></span>
-            <span class="release-badge release-badge--<%= release.build_tag || 'empty' %>"><%= release.build_tag || t('common.unspecifiedTag') %></span>
+            <span class="release-badge <%= envBadgeClass(release.environment) %>"><%= release.environment || t('common.unspecifiedEnv') %></span>
+            <span class="release-badge <%= tagBadgeClass(release.build_tag) %>"><%= release.build_tag || t('common.unspecifiedTag') %></span>
           </div>
           <span class="app-card-arrow" aria-hidden="true">→</span>
         </div>
@@ -85,17 +85,14 @@
           <span class="field-label"><%= t('app.environmentLabel') %></span>
           <select class="select" name="environment" aria-label="<%= t('app.environmentLabel') %>">
             <option value=""><%= t('common.unspecified') %></option>
-            <option value="qa">qa</option>
-            <option value="stage">stage</option>
+            <% environments.forEach(value => { %><option value="<%= value %>"><%= value %></option><% }); %>
           </select>
         </label>
         <label class="field">
           <span class="field-label"><%= t('app.buildTagLabel') %></span>
           <select class="select" name="build_tag" aria-label="<%= t('app.buildTagLabel') %>">
             <option value=""><%= t('common.unspecified') %></option>
-            <option value="preview">preview</option>
-            <option value="development">development</option>
-            <option value="adhoc">adhoc</option>
+            <% buildTags.forEach(value => { %><option value="<%= value %>"><%= value %></option><% }); %>
           </select>
         </label>
       </div>

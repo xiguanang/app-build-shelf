@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { accessSync, constants, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_MAX_PACKAGE_BYTES, DEFAULT_SESSION_TTL_SECONDS } from './config.ts';
+import { DEFAULT_BUILD_TAGS, DEFAULT_ENVIRONMENTS, DEFAULT_MAX_PACKAGE_BYTES, DEFAULT_SESSION_TTL_SECONDS } from './config.ts';
 import type { LegacySettingsSeed } from './config.ts';
 import { httpError, text } from './errors.ts';
 
@@ -18,6 +18,8 @@ export interface SystemSettingsRecord {
   site_logo_show_name: boolean | null;
   public_base_url: string | null;
   allowed_origins: string[];
+  environments: string[];
+  build_tags: string[];
   max_package_bytes: number;
   session_ttl_seconds: number;
   initialized_at: string;
@@ -34,6 +36,8 @@ interface RawSystemSettingsRow {
   site_logo_show_name: number | null;
   public_base_url: string | null;
   allowed_origins: string;
+  environments: string;
+  build_tags: string;
   max_package_bytes: number;
   session_ttl_seconds: number;
   initialized_at: string;
@@ -47,6 +51,8 @@ export interface SystemSettingsInitOptions {
   site_logo_show_name?: boolean | null;
   public_base_url?: string | null;
   allowed_origins?: string[];
+  environments?: string[];
+  build_tags?: string[];
   max_package_bytes?: number;
   session_ttl_seconds?: number;
 }
@@ -57,6 +63,8 @@ export interface SystemSettingsUpdatePatch {
   site_logo_show_name?: boolean | null;
   public_base_url?: string | null;
   allowed_origins?: string[];
+  environments?: string[];
+  build_tags?: string[];
   max_package_bytes?: number;
   session_ttl_seconds?: number;
 }
@@ -193,10 +201,10 @@ export class Store {
         this.upgradeV3ToV4(db, migrationSeed);
       }
       // Schema v4：校验结构并加载系统初始化配置。
-      db.prepare('SELECT id, admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, max_package_bytes, session_ttl_seconds, initialized_at, updated_at FROM system_settings LIMIT 0').all();
+      db.prepare('SELECT id, admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, initialized_at, updated_at FROM system_settings LIMIT 0').all();
       db.prepare('SELECT id, name, description, created_at, ios_bundle_id, install_auth_type, install_password_enc, install_question, install_answer_enc, show_history, install_auth_updated_at FROM apps LIMIT 0').all();
       db.prepare('SELECT id, app_id, platform, environment, build_tag, display_version, build_version, bundle_id, release_notes, original_filename, size_bytes, published_at FROM releases LIMIT 0').all();
-      const row = db.prepare('SELECT admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, max_package_bytes, session_ttl_seconds, initialized_at, updated_at FROM system_settings WHERE id = 1').get() as RawSystemSettingsRow | undefined;
+      const row = db.prepare('SELECT admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, initialized_at, updated_at FROM system_settings WHERE id = 1').get() as RawSystemSettingsRow | undefined;
       this._db = db;
       this._system = row ? this.mapSystem(row) : null;
     } catch (error) {
@@ -206,6 +214,8 @@ export class Store {
   }
 
   private mapSystem(row: RawSystemSettingsRow): SystemSettingsRecord {
+    const environments = (row.environments ?? '').split(',').map(v => v.trim()).filter(Boolean);
+    const buildTags = (row.build_tags ?? '').split(',').map(v => v.trim()).filter(Boolean);
     return {
       admin_username: row.admin_username,
       admin_password_hash: row.admin_password_hash,
@@ -218,6 +228,8 @@ export class Store {
         : Boolean(row.site_logo_show_name),
       public_base_url: row.public_base_url ?? null,
       allowed_origins: (row.allowed_origins ?? '').split(',').map(v => v.trim()).filter(Boolean),
+      environments: environments.length ? environments : [...DEFAULT_ENVIRONMENTS],
+      build_tags: buildTags.length ? buildTags : [...DEFAULT_BUILD_TAGS],
       max_package_bytes: row.max_package_bytes,
       session_ttl_seconds: row.session_ttl_seconds,
       initialized_at: row.initialized_at,
@@ -256,6 +268,8 @@ export class Store {
         ALTER TABLE system_settings ADD COLUMN site_logo_show_name INTEGER CHECK(site_logo_show_name IS NULL OR site_logo_show_name IN (0, 1));
         ALTER TABLE system_settings ADD COLUMN public_base_url TEXT;
         ALTER TABLE system_settings ADD COLUMN allowed_origins TEXT NOT NULL DEFAULT '';
+        ALTER TABLE system_settings ADD COLUMN environments TEXT NOT NULL DEFAULT 'qa,stage';
+        ALTER TABLE system_settings ADD COLUMN build_tags TEXT NOT NULL DEFAULT 'preview,development,adhoc';
         ALTER TABLE system_settings ADD COLUMN max_package_bytes INTEGER NOT NULL DEFAULT ${DEFAULT_MAX_PACKAGE_BYTES} CHECK(max_package_bytes > 0);
         ALTER TABLE system_settings ADD COLUMN session_ttl_seconds INTEGER NOT NULL DEFAULT ${DEFAULT_SESSION_TTL_SECONDS} CHECK(session_ttl_seconds > 0);
       `);
@@ -330,6 +344,8 @@ export class Store {
     const siteLogoShowName = opts.site_logo_show_name ?? null;
     const publicBaseUrl = opts.public_base_url ?? null;
     const allowedOrigins = opts.allowed_origins ?? [];
+    const environments = opts.environments?.length ? [...opts.environments] : [...DEFAULT_ENVIRONMENTS];
+    const buildTags = opts.build_tags?.length ? [...opts.build_tags] : [...DEFAULT_BUILD_TAGS];
     const maxPackageBytes = opts.max_package_bytes ?? DEFAULT_MAX_PACKAGE_BYTES;
     const sessionTtlSeconds = opts.session_ttl_seconds ?? DEFAULT_SESSION_TTL_SECONDS;
     const version = Number(this._db.pragma('user_version', { simple: true }));
@@ -347,6 +363,8 @@ export class Store {
             site_logo_show_name INTEGER CHECK(site_logo_show_name IS NULL OR site_logo_show_name IN (0, 1)),
             public_base_url TEXT,
             allowed_origins TEXT NOT NULL DEFAULT '',
+            environments TEXT NOT NULL DEFAULT 'qa,stage' CHECK(length(trim(environments)) > 0),
+            build_tags TEXT NOT NULL DEFAULT 'preview,development,adhoc' CHECK(length(trim(build_tags)) > 0),
             max_package_bytes INTEGER NOT NULL DEFAULT ${DEFAULT_MAX_PACKAGE_BYTES} CHECK(max_package_bytes > 0),
             session_ttl_seconds INTEGER NOT NULL DEFAULT ${DEFAULT_SESSION_TTL_SECONDS} CHECK(session_ttl_seconds > 0),
             initialized_at TEXT NOT NULL,
@@ -369,8 +387,8 @@ export class Store {
             id TEXT PRIMARY KEY,
             app_id TEXT NOT NULL REFERENCES apps(id),
             platform TEXT NOT NULL CHECK(platform IN ('android','ios')),
-            environment TEXT CHECK(environment IS NULL OR environment IN ('qa','stage')),
-            build_tag TEXT CHECK(build_tag IS NULL OR build_tag IN ('preview','development','adhoc')),
+            environment TEXT CHECK(environment IS NULL OR length(trim(environment)) > 0),
+            build_tag TEXT CHECK(build_tag IS NULL OR length(trim(build_tag)) > 0),
             display_version TEXT,
             build_version TEXT,
             bundle_id TEXT,
@@ -397,6 +415,8 @@ export class Store {
             site_logo_show_name INTEGER CHECK(site_logo_show_name IS NULL OR site_logo_show_name IN (0, 1)),
             public_base_url TEXT,
             allowed_origins TEXT NOT NULL DEFAULT '',
+            environments TEXT NOT NULL DEFAULT 'qa,stage' CHECK(length(trim(environments)) > 0),
+            build_tags TEXT NOT NULL DEFAULT 'preview,development,adhoc' CHECK(length(trim(build_tags)) > 0),
             max_package_bytes INTEGER NOT NULL DEFAULT ${DEFAULT_MAX_PACKAGE_BYTES} CHECK(max_package_bytes > 0),
             session_ttl_seconds INTEGER NOT NULL DEFAULT ${DEFAULT_SESSION_TTL_SECONDS} CHECK(session_ttl_seconds > 0),
             initialized_at TEXT NOT NULL,
@@ -418,9 +438,9 @@ export class Store {
         INSERT INTO system_settings (
           id, admin_username, admin_password_hash, secret, session_version,
           site_name, site_footer, site_logo_show_name, public_base_url,
-          allowed_origins, max_package_bytes, session_ttl_seconds,
+          allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds,
           initialized_at, updated_at
-        ) VALUES (1, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (1, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         username,
         passwordHash,
@@ -430,6 +450,8 @@ export class Store {
         siteLogoShowName === null ? null : (siteLogoShowName ? 1 : 0),
         publicBaseUrl,
         allowedOrigins.join(','),
+        environments.join(','),
+        buildTags.join(','),
         maxPackageBytes,
         sessionTtlSeconds,
         now,
@@ -447,6 +469,8 @@ export class Store {
       site_logo_show_name: siteLogoShowName,
       public_base_url: publicBaseUrl,
       allowed_origins: [...allowedOrigins],
+      environments: [...environments],
+      build_tags: [...buildTags],
       max_package_bytes: maxPackageBytes,
       session_ttl_seconds: sessionTtlSeconds,
       initialized_at: now,
@@ -457,6 +481,12 @@ export class Store {
 
   updateSystemSettings(patch: SystemSettingsUpdatePatch): SystemSettingsRecord {
     const current = this.system();
+    if ('environments' in patch && (!patch.environments || patch.environments.length === 0)) {
+      throw httpError(400, 'ENVIRONMENTS_REQUIRED', 'error.environmentsRequired');
+    }
+    if ('build_tags' in patch && (!patch.build_tags || patch.build_tags.length === 0)) {
+      throw httpError(400, 'BUILD_TAGS_REQUIRED', 'error.buildTagsRequired');
+    }
     const next: SystemSettingsRecord = {
       ...current,
       site_name: 'site_name' in patch ? (patch.site_name ?? null) : current.site_name,
@@ -464,6 +494,8 @@ export class Store {
       site_logo_show_name: 'site_logo_show_name' in patch ? (patch.site_logo_show_name ?? null) : current.site_logo_show_name,
       public_base_url: 'public_base_url' in patch ? (patch.public_base_url ?? null) : current.public_base_url,
       allowed_origins: 'allowed_origins' in patch && patch.allowed_origins ? [...patch.allowed_origins] : current.allowed_origins,
+      environments: 'environments' in patch && patch.environments ? [...patch.environments] : current.environments,
+      build_tags: 'build_tags' in patch && patch.build_tags ? [...patch.build_tags] : current.build_tags,
       max_package_bytes: 'max_package_bytes' in patch && patch.max_package_bytes !== undefined ? patch.max_package_bytes : current.max_package_bytes,
       session_ttl_seconds: 'session_ttl_seconds' in patch && patch.session_ttl_seconds !== undefined ? patch.session_ttl_seconds : current.session_ttl_seconds,
       updated_at: new Date().toISOString(),
@@ -475,6 +507,8 @@ export class Store {
         site_logo_show_name = ?,
         public_base_url = ?,
         allowed_origins = ?,
+        environments = ?,
+        build_tags = ?,
         max_package_bytes = ?,
         session_ttl_seconds = ?,
         updated_at = ?
@@ -485,6 +519,8 @@ export class Store {
       next.site_logo_show_name === null ? null : (next.site_logo_show_name ? 1 : 0),
       next.public_base_url,
       next.allowed_origins.join(','),
+      next.environments.join(','),
+      next.build_tags.join(','),
       next.max_package_bytes,
       next.session_ttl_seconds,
       next.updated_at,
@@ -723,11 +759,15 @@ export class Store {
 
   updateRelease(id: string, body: Record<string, unknown>): ReleaseRecord {
     const current = this.release(id);
+    const sys = this.system();
     const fields = ['environment', 'build_tag', 'display_version', 'build_version', 'release_notes'] as const;
     this.allowedFields(body, fields);
     const row = { ...current };
     for (const field of fields) if (field in body) row[field] = text(body[field]);
-    if ((row.environment && !['qa', 'stage'].includes(row.environment)) || (row.build_tag && !['preview', 'development', 'adhoc'].includes(row.build_tag))) {
+    // 编辑历史发版时允许保留该发版已存的历史旧标签，或更改为当前系统配置的选项 / 未指定。
+    const validEnv = !row.environment || sys.environments.includes(row.environment) || row.environment === current.environment;
+    const validTag = !row.build_tag || sys.build_tags.includes(row.build_tag) || row.build_tag === current.build_tag;
+    if (!validEnv || !validTag) {
       throw httpError(400, 'INVALID_TAG', 'error.invalidTag');
     }
     if (row.platform === 'ios' && !row.build_version) {

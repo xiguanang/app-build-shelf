@@ -9,10 +9,16 @@ import type { Store } from './db.ts';
 
 export const DEFAULT_MAX_PACKAGE_BYTES = 262144000; // 250 MiB
 export const DEFAULT_SESSION_TTL_SECONDS = 604800; // 7 天
+export const DEFAULT_ENVIRONMENTS = ['qa', 'stage'] as const;
+export const DEFAULT_BUILD_TAGS = ['preview', 'development', 'adhoc'] as const;
 export const MAX_PACKAGE_MIB_LIMIT = 10240; // 10 GiB
 export const MAX_SESSION_TTL_DAYS = 365;
 export const MAX_SITE_NAME_LENGTH = 80;
 export const MAX_SITE_FOOTER_LENGTH = 200;
+export const MAX_RELEASE_TAG_LENGTH = 32;
+export const MAX_RELEASE_TAG_COUNT = 20;
+
+const RELEASE_TAG_PATTERN = /^[A-Za-z][A-Za-z0-9._-]{0,31}$/;
 
 export interface LegacySettingsSeed {
   siteName?: string | null;
@@ -146,6 +152,51 @@ export function parseSiteText(raw: unknown, maxLength: number, errorCode: string
     throw httpError(400, errorCode, errorKey);
   }
   return trimmed;
+}
+
+/**
+ * 解析并校验发版「环境」或「构建标签」配置列表：仅限英文 ASCII 标识符，去重保序，且每类至少保留 1 项。
+ */
+export function parseReleaseTagOptions(raw: unknown, kind: 'environments' | 'build_tags'): string[] {
+  const isEnv = kind === 'environments';
+  const requiredError = () => httpError(
+    400,
+    isEnv ? 'ENVIRONMENTS_REQUIRED' : 'BUILD_TAGS_REQUIRED',
+    isEnv ? 'error.environmentsRequired' : 'error.buildTagsRequired',
+  );
+  const invalidError = () => httpError(
+    400,
+    isEnv ? 'INVALID_ENVIRONMENTS' : 'INVALID_BUILD_TAGS',
+    isEnv ? 'error.invalidEnvironments' : 'error.invalidBuildTags',
+  );
+
+  if (raw === undefined || raw === null) throw requiredError();
+
+  let parts: string[];
+  if (Array.isArray(raw)) {
+    if (raw.some(item => typeof item !== 'string')) throw invalidError();
+    parts = raw.map(item => item.trim()).filter(Boolean);
+  } else if (typeof raw === 'string') {
+    parts = raw.split(/[\r\n,]+/).map(item => item.trim()).filter(Boolean);
+  } else {
+    throw invalidError();
+  }
+
+  if (parts.length === 0) throw requiredError();
+
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of parts) {
+    if (entry.length > MAX_RELEASE_TAG_LENGTH || !RELEASE_TAG_PATTERN.test(entry)) {
+      throw invalidError();
+    }
+    if (!seen.has(entry)) {
+      seen.add(entry);
+      result.push(entry);
+    }
+  }
+  if (result.length > MAX_RELEASE_TAG_COUNT) throw invalidError();
+  return result;
 }
 
 function parseOptionalPositiveInt(raw: string | undefined, min = 1, max = Number.MAX_SAFE_INTEGER): number | undefined {

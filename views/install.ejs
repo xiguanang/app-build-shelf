@@ -74,8 +74,8 @@
               </svg>
               <%= release.platform === 'ios' ? 'iOS' : 'Android' %>
             </span>
-            <% if (release.environment) { %><span class="release-badge release-badge--<%= release.environment %>"><%= release.environment %></span><% } %>
-            <% if (release.build_tag) { %><span class="release-badge release-badge--<%= release.build_tag %>"><%= release.build_tag %></span><% } %>
+            <% if (release.environment) { %><span class="release-badge <%= envBadgeClass(release.environment) %>"><%= release.environment %></span><% } %>
+            <% if (release.build_tag) { %><span class="release-badge <%= tagBadgeClass(release.build_tag) %>"><%= release.build_tag %></span><% } %>
           </div>
           <p class="install-meta-line">
             <span><%= t('install.versionPrefix', { version: release.display_version || t('common.noVersionShort') }) %></span>
@@ -155,7 +155,7 @@
                   <div class="install-history-head">
                     <strong><%= item.display_version || t('common.noVersion') %></strong>
                     <span class="release-platform release-platform--<%= item.platform %>"><%= item.platform === 'ios' ? 'iOS' : 'Android' %></span>
-                    <% if (item.environment) { %><span class="release-badge release-badge--<%= item.environment %>"><%= item.environment %></span><% } %>
+                    <% if (item.environment) { %><span class="release-badge <%= envBadgeClass(item.environment) %>"><%= item.environment %></span><% } %>
                     <% if (item.id === release.id) { %><span class="count-badge count-badge--brand"><%= t('install.currentReleaseBadge') %></span><% } %>
                   </div>
                   <div class="install-history-meta">

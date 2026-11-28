@@ -61,6 +61,15 @@
           <input class="input" type="text" name="site_footer" placeholder="<%= defaultSiteFooter %>" maxlength="200">
         </label>
         <label class="field">
+          <span class="field-label"><%= t('setup.environmentsLabel') %></span>
+          <input class="input" type="text" name="environments" value="<%= defaultEnvironments %>" placeholder="<%= t('setup.environmentsPlaceholder') %>" required>
+        </label>
+        <label class="field">
+          <span class="field-label"><%= t('setup.buildTagsLabel') %></span>
+          <input class="input" type="text" name="build_tags" value="<%= defaultBuildTags %>" placeholder="<%= t('setup.buildTagsPlaceholder') %>" required>
+          <span class="field-hint"><%= t('setup.releaseTagsHint') %></span>
+        </label>
+        <label class="field">
           <span class="field-label"><%= t('setup.publicBaseUrlLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
           <input class="input" type="url" name="public_base_url" placeholder="<%= t('setup.publicBaseUrlPlaceholder') %>">
           <span class="field-hint"><%= t('setup.publicBaseUrlHint') %></span>
