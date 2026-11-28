@@ -2,6 +2,36 @@
   <div class="panel-head">
     <h2 class="panel-title"><%= t('manageApp.infoTitle') %></h2>
   </div>
+  <div
+    class="icon-manager"
+    data-icon-picker
+    data-icon-mode="immediate"
+    data-upload-url="/api/apps/<%= application.id %>/icon"
+    data-icon-url="/apps/<%= application.id %>/icon"
+    data-max-bytes="<%= maxAppIconBytes %>"
+    data-app-initial="<%= Array.from((application.name || '').trim())[0] || 'A' %>"
+    data-app-tone="<%= avatarTone(application.id) %>"
+    data-remove-confirm="<%= t('manageApp.iconRemoveConfirm') %>"
+  >
+    <div class="icon-manager-head">
+      <div class="icon-preview-slot" data-icon-preview>
+        <%- include('app-icon', { application, sizeClass: 'install-avatar icon-manager-avatar' }) %>
+      </div>
+      <div class="icon-manager-body">
+        <div class="field-label"><%= t('manageApp.iconTitle') %></div>
+        <p class="field-hint"><%= t('manageApp.iconHint') %></p>
+        <div class="icon-manager-actions" data-icon-dropzone>
+          <label class="btn btn-secondary btn-sm icon-upload-btn">
+            <span><%= t('manageApp.iconChoose') %></span>
+            <input type="file" accept="image/png,image/webp,image/jpeg" data-icon-input hidden>
+          </label>
+          <button type="button" class="btn btn-danger btn-sm" data-icon-remove <%= application.icon_mime ? '' : 'hidden' %>><%= t('manageApp.iconRemove') %></button>
+        </div>
+        <p class="feedback icon-manager-feedback" data-icon-status role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+  <div class="settings-divider"></div>
   <form data-json data-edit data-auth-form data-method="PATCH" action="/api/apps/<%= application.id %>">
     <label class="field">
       <span class="field-label"><%= t('apps.nameLabel') %></span>

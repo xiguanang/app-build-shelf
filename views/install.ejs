@@ -16,7 +16,7 @@
     <% if (!unlocked) { %>
       <section class="install-card install-gate" aria-label="<%= t('install.gateAria') %>">
         <div class="install-hero install-hero--compact">
-          <div class="install-avatar" aria-hidden="true"><%= Array.from((application.name || '').trim())[0] || 'A' %></div>
+          <%- include('app-icon', { application, sizeClass: 'install-avatar', releaseId }) %>
           <h1 class="install-title"><%= application.name %></h1>
           <div class="install-badges">
             <span class="release-platform release-platform--<%= platform %>"><%= platform === 'ios' ? 'iOS' : 'Android' %></span>
@@ -54,7 +54,7 @@
     <% } else { %>
       <section class="install-card" aria-label="<%= t('install.infoAria') %>">
         <div class="install-hero">
-          <div class="install-avatar" aria-hidden="true"><%= Array.from((application.name || '').trim())[0] || 'A' %></div>
+          <%- include('app-icon', { application, sizeClass: 'install-avatar', releaseId: release.id }) %>
           <h1 class="install-title"><%= application.name %></h1>
           <div class="install-badges">
             <span class="release-platform release-platform--<%= release.platform %>">

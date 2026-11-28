@@ -10,7 +10,7 @@ Built with TypeScript, Express, EJS, and SQLite. Runs as a single instance with 
 
 ## Features
 
-- **Multi-app & release management**: Manage Android (APK) and iOS (IPA) test builds in one place with environments, version numbers, build numbers, release notes, and easy editing or cleanup.
+- **Multi-app & release management**: Manage Android (APK) and iOS (IPA) test builds in one place with custom app icons (PNG / WebP / JPEG up to 2 MiB via picker, drag-and-drop, or clipboard paste), environments, version numbers, build numbers, release notes, and easy editing or cleanup.
 - **Dedicated install pages & QR codes**: Every release gets its own shareable install page and QR code -- testers can scan and install without an admin account, with an optional per-app toggle to display previous releases.
 - **Per-app access control**: Set each app to **Public**, **Password**, or **Question & Answer** access, copy share credentials in one click, and revoke previous access immediately whenever rules change.
 - **Protected package downloads**: Downloads use short-lived links issued from the install page to prevent direct hotlinking and scraping while keeping Android downloads and iOS over-the-air installation seamless.

@@ -1,14 +1,17 @@
 import busboy from 'busboy';
 import { randomUUID } from 'node:crypto';
 import { createWriteStream, constants } from 'node:fs';
-import { mkdir, open, rename, rm } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Request } from 'express';
 import type { Config } from './config.ts';
-import type { ReleaseRecord, Store } from './db.ts';
+import type { AppAdminRecord, AppRecord, ReleaseRecord, Store } from './db.ts';
 import { HttpError, httpError, text } from './errors.ts';
+import { APP_ICON_EXT, APP_ICON_EXTENSIONS, detectRasterIcon } from './logo.ts';
+
+export const MAX_APP_ICON_BYTES = 2 * 1024 * 1024;
 
 export type StorageStage = 'write' | 'move' | 'commit' | 'committed' | 'delete-move' | 'delete-commit' | 'delete-cleanup';
 export type StorageHook = (stage: StorageStage) => void | Promise<void>;
@@ -32,6 +35,22 @@ export class Storage {
 
   path(row: ReleaseRecord) {
     return join(this.config.dataDir, 'packages', row.app_id, row.id, row.platform === 'android' ? 'package.apk' : 'package.ipa');
+  }
+
+  iconPath(app: Pick<AppRecord, 'id' | 'icon_mime'>): string | null {
+    if (!app.icon_mime) return null;
+    return join(this.config.dataDir, 'packages', app.id, `icon.${APP_ICON_EXT[app.icon_mime]}`);
+  }
+
+  async iconAvailable(app: Pick<AppRecord, 'id' | 'icon_mime'>): Promise<boolean> {
+    const filePath = this.iconPath(app);
+    if (!filePath) return false;
+    let handle;
+    try {
+      handle = await open(filePath, constants.O_RDONLY | constants.O_NOFOLLOW);
+      const stat = await handle.stat();
+      return stat.isFile() && stat.size > 0;
+    } catch { return false; } finally { await handle?.close(); }
   }
 
   async available(row: ReleaseRecord) {
@@ -87,6 +106,150 @@ export class Storage {
     finally {
       const count = this.uploading.get(appId)! - 1;
       if (count) this.uploading.set(appId, count); else this.uploading.delete(appId);
+    }
+  }
+
+  async saveIcon(req: Request, appId: string): Promise<AppAdminRecord> {
+    this.assertEditable(appId);
+    this.uploading.set(appId, (this.uploading.get(appId) ?? 0) + 1);
+    try { return await this.receiveIcon(req, appId); }
+    finally {
+      const count = this.uploading.get(appId)! - 1;
+      if (count) this.uploading.set(appId, count); else this.uploading.delete(appId);
+    }
+  }
+
+  async removeIcon(appId: string): Promise<AppAdminRecord> {
+    this.assertEditable(appId);
+    this.store.app(appId);
+    this.uploading.set(appId, (this.uploading.get(appId) ?? 0) + 1);
+    try {
+      const updated = this.store.updateAppIcon(appId, null, null);
+      const appDirectory = join(this.config.dataDir, 'packages', appId);
+      for (const ext of APP_ICON_EXTENSIONS) {
+        await rm(join(appDirectory, `icon.${ext}`), { force: true });
+      }
+      return updated;
+    } finally {
+      const count = this.uploading.get(appId)! - 1;
+      if (count) this.uploading.set(appId, count); else this.uploading.delete(appId);
+    }
+  }
+
+  private async receiveIcon(req: Request, appId: string): Promise<AppAdminRecord> {
+    const application = this.store.app(appId);
+    const uploadId = randomUUID();
+    const uploads = join(this.config.dataDir, 'uploads');
+    const packages = join(this.config.dataDir, 'packages');
+    await mkdir(uploads, { recursive: true, mode: 0o700 });
+    await mkdir(packages, { recursive: true, mode: 0o700 });
+    const temporary = join(uploads, uploadId);
+    const appDirectory = join(packages, appId);
+    await mkdir(temporary, { mode: 0o700 });
+    const source = join(temporary, 'icon.part');
+    const backup = join(temporary, 'previous.bak');
+    let targetPath: string | null = null;
+    let backedUp = false;
+    let committed = false;
+    try {
+      let size = 0;
+      let files = 0;
+      let failure: Error | undefined;
+      const fail = (error: Error) => { failure ??= error; };
+      const writes: Promise<void>[] = [];
+      const controller = new AbortController();
+      let parser;
+      try {
+        parser = busboy({
+          headers: req.headers,
+          defParamCharset: 'utf8',
+          limits: { files: 1, fields: 1, parts: 2, fileSize: MAX_APP_ICON_BYTES + 1 },
+        });
+      } catch { throw httpError(400, 'INVALID_MULTIPART', 'error.invalidMultipartForm'); }
+      const stop = (error: Error) => {
+        fail(error);
+        req.unpipe(parser);
+        controller.abort();
+        parser.destroy(error);
+        req.resume();
+      };
+      const abort = () => stop(httpError(400, 'UPLOAD_ABORTED', 'error.uploadAborted'));
+      req.once('aborted', abort);
+      parser.on('field', () => fail(httpError(400, 'INVALID_FIELD', 'error.invalidField')));
+      parser.on('file', (name, file) => {
+        files++;
+        file.on('error', error => {
+          if (/^Unexpected end of (form|file)$/.test(error.message)) fail(httpError(400, 'INVALID_MULTIPART', 'error.uploadIncomplete'));
+        });
+        if (name !== 'icon') {
+          fail(httpError(400, 'ICON_REQUIRED', 'error.iconRequired'));
+          file.resume();
+          return;
+        }
+        file.on('limit', () => fail(httpError(413, 'ICON_TOO_LARGE', 'error.iconTooLarge')));
+        const counter = new Transform({
+          transform: (chunk, _encoding, callback) => {
+            size += chunk.length;
+            if (size > MAX_APP_ICON_BYTES) fail(httpError(413, 'ICON_TOO_LARGE', 'error.iconTooLarge'));
+            callback(null, chunk);
+          },
+        });
+        const writing = (async () => {
+          await pipeline(file, counter, createWriteStream(source, { flags: 'wx', mode: 0o600 }), { signal: controller.signal });
+          if (file.truncated) fail(httpError(413, 'ICON_TOO_LARGE', 'error.iconTooLarge'));
+        })().catch(error => { stop(error); file.resume(); });
+        writes.push(writing);
+      });
+      for (const event of ['filesLimit', 'fieldsLimit', 'partsLimit'] as const) {
+        parser.on(event, () => fail(httpError(400, 'MULTIPART_LIMIT', 'error.multipartLimit')));
+      }
+      try {
+        await new Promise<void>((resolve, reject) => {
+          parser.once('close', resolve);
+          parser.once('error', reject);
+          req.once('error', reject);
+          if (req.aborted) abort(); else req.pipe(parser);
+        });
+      } catch (error) {
+        fail(error instanceof HttpError ? error : httpError(400, 'INVALID_MULTIPART', 'error.uploadIncompleteMalformed'));
+        controller.abort();
+      } finally {
+        req.off('aborted', abort);
+        req.unpipe(parser);
+        await Promise.all(writes);
+      }
+      if (failure) throw failure;
+      if (files !== 1 || !size) throw httpError(400, 'ICON_REQUIRED', 'error.iconRequired');
+      // 图标上限 2 MiB，读取整文件头做二进制魔数与尺寸帧校验，不信任后缀或 MIME。
+      const detected = detectRasterIcon(await readFile(source));
+      if (!detected) throw httpError(400, 'INVALID_ICON_FILE', 'error.invalidIconFile');
+      const handle = await open(source, 'r+');
+      try { await handle.sync(); } finally { await handle.close(); }
+      await mkdir(appDirectory, { recursive: true, mode: 0o700 });
+      targetPath = join(appDirectory, `icon.${detected.ext}`);
+      const previousPath = this.iconPath(application);
+      if (previousPath && previousPath === targetPath) {
+        try { await rename(targetPath, backup); backedUp = true; } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+      }
+      await rename(source, targetPath);
+      await syncDirectory(appDirectory);
+      if (req.aborted || req.res?.destroyed) throw httpError(400, 'UPLOAD_ABORTED', 'error.uploadAborted');
+      const updated = this.store.updateAppIcon(appId, detected.mime);
+      committed = true;
+      for (const ext of APP_ICON_EXTENSIONS) {
+        if (ext !== detected.ext) await rm(join(appDirectory, `icon.${ext}`), { force: true });
+      }
+      return updated;
+    } finally {
+      try {
+        if (!committed && targetPath) {
+          if (backedUp) await rename(backup, targetPath).catch(() => undefined);
+          else await rm(targetPath, { force: true });
+        }
+        await rm(temporary, { recursive: true, force: true });
+      } catch { console.error('Icon upload cleanup failed; operator inspection required'); }
     }
   }
 

@@ -820,7 +820,51 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
 }
+
+.app-avatar--header {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  font-size: 18px;
+}
+
+.app-avatar--picker {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  font-size: 20px;
+}
+
+.app-avatar.is-image,
+.install-avatar.is-image {
+  background: var(--xgn-card);
+  border: 1px solid var(--xgn-line);
+  padding: 0;
+}
+
+.app-avatar.is-image img,
+.install-avatar.is-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.app-avatar.avatar-tone-0 { background: #e6f4f1; border-color: #b7e1d8; color: #0f5c52; }
+.app-avatar.avatar-tone-1 { background: #e8f1fb; border-color: #bfd7f5; color: #1d4e89; }
+.app-avatar.avatar-tone-2 { background: #f2edfb; border-color: #d6c5f4; color: #563291; }
+.app-avatar.avatar-tone-3 { background: #fef2e4; border-color: #f8d4ab; color: #9a4a12; }
+.app-avatar.avatar-tone-4 { background: #eaf6e9; border-color: #c1e4bd; color: #26632a; }
+.app-avatar.avatar-tone-5 { background: #fcebf0; border-color: #f3c2d2; color: #96294b; }
+
+.install-avatar.avatar-tone-0 { background: var(--xgn-grad-accent); }
+.install-avatar.avatar-tone-1 { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); }
+.install-avatar.avatar-tone-2 { background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%); }
+.install-avatar.avatar-tone-3 { background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%); }
+.install-avatar.avatar-tone-4 { background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); }
+.install-avatar.avatar-tone-5 { background: linear-gradient(135deg, #db2777 0%, #9d174d 100%); }
 
 .app-card-title-wrap {
   min-width: 0;
@@ -1767,6 +1811,8 @@ progress {
   align-items: center;
   justify-content: center;
   box-shadow: var(--xgn-shadow-sm);
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .install-title {
@@ -1926,11 +1972,121 @@ progress {
   color: var(--xgn-ink-muted);
 }
 
+/* 应用图标上传与粘贴控件 */
+.icon-picker-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.icon-preview-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.icon-dropzone {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  padding: 10px 12px;
+  border: 1.5px dashed var(--xgn-line-strong);
+  border-radius: var(--xgn-radius-sm);
+  background: var(--xgn-surface);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.icon-dropzone:hover,
+.icon-picker.is-dragover .icon-dropzone,
+.icon-manager.is-dragover {
+  border-color: var(--xgn-brand);
+  background: var(--xgn-brand-tint);
+}
+
+.icon-dropzone-title {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--xgn-ink);
+  margin-bottom: 4px;
+}
+
+.icon-dropzone input[type="file"] {
+  display: block;
+  width: 100%;
+  font-size: 11.5px;
+  color: var(--xgn-ink-soft);
+}
+
+.icon-picker-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.icon-picker-status {
+  font-size: 12px;
+  color: var(--xgn-alert);
+}
+
+.icon-picker-status.feedback--ok {
+  color: var(--xgn-ok);
+}
+
+.icon-manager {
+  padding: 14px;
+  border-radius: var(--xgn-radius-sm);
+  border: 1px dashed var(--xgn-line-strong);
+  background: var(--xgn-surface);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.icon-manager-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.icon-manager-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.icon-manager-actions {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.icon-upload-btn {
+  cursor: pointer;
+}
+
+.icon-manager-feedback {
+  margin-top: 8px;
+  min-height: 0;
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
 @media (max-width: 640px) {
   .security-banner-inner {
     padding: 8px 16px;
   }
   .install-card {
     padding: 22px 16px;
+  }
+  .icon-manager-head {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

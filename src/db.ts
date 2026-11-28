@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DEFAULT_BUILD_TAGS, DEFAULT_ENVIRONMENTS, DEFAULT_MAX_PACKAGE_BYTES, DEFAULT_SESSION_TTL_SECONDS } from './config.ts';
 import type { LegacySettingsSeed } from './config.ts';
 import { httpError, text } from './errors.ts';
+import type { AppIconMime } from './logo.ts';
 
 export type InstallAuthType = 'public' | 'password' | 'question';
 
@@ -74,6 +75,8 @@ export interface AppRecord {
   name: string;
   description: string | null;
   ios_bundle_id: string | null;
+  icon_mime: AppIconMime | null;
+  icon_updated_at: string | null;
   install_auth_type: InstallAuthType;
   install_question: string | null;
   show_history: boolean;
@@ -92,6 +95,8 @@ interface RawAppRow {
   name: string;
   description: string | null;
   ios_bundle_id: string | null;
+  icon_mime: AppIconMime | null;
+  icon_updated_at: string | null;
   install_auth_type: InstallAuthType;
   install_password_enc: string | null;
   install_question: string | null;
@@ -202,7 +207,7 @@ export class Store {
       }
       // Schema v4：校验结构并加载系统初始化配置。
       db.prepare('SELECT id, admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, initialized_at, updated_at FROM system_settings LIMIT 0').all();
-      db.prepare('SELECT id, name, description, created_at, ios_bundle_id, install_auth_type, install_password_enc, install_question, install_answer_enc, show_history, install_auth_updated_at FROM apps LIMIT 0').all();
+      db.prepare('SELECT id, name, description, created_at, ios_bundle_id, icon_mime, icon_updated_at, install_auth_type, install_password_enc, install_question, install_answer_enc, show_history, install_auth_updated_at FROM apps LIMIT 0').all();
       db.prepare('SELECT id, app_id, platform, environment, build_tag, display_version, build_version, bundle_id, release_notes, original_filename, size_bytes, published_at FROM releases LIMIT 0').all();
       const row = db.prepare('SELECT admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, initialized_at, updated_at FROM system_settings WHERE id = 1').get() as RawSystemSettingsRow | undefined;
       this._db = db;
@@ -272,6 +277,8 @@ export class Store {
         ALTER TABLE system_settings ADD COLUMN build_tags TEXT NOT NULL DEFAULT 'preview,development,adhoc';
         ALTER TABLE system_settings ADD COLUMN max_package_bytes INTEGER NOT NULL DEFAULT ${DEFAULT_MAX_PACKAGE_BYTES} CHECK(max_package_bytes > 0);
         ALTER TABLE system_settings ADD COLUMN session_ttl_seconds INTEGER NOT NULL DEFAULT ${DEFAULT_SESSION_TTL_SECONDS} CHECK(session_ttl_seconds > 0);
+        ALTER TABLE apps ADD COLUMN icon_mime TEXT CHECK(icon_mime IS NULL OR icon_mime IN ('image/png','image/webp','image/jpeg'));
+        ALTER TABLE apps ADD COLUMN icon_updated_at TEXT;
       `);
       const existing = db.prepare('SELECT id FROM system_settings WHERE id = 1').get();
       if (existing) {
@@ -376,6 +383,8 @@ export class Store {
             description TEXT,
             created_at TEXT NOT NULL,
             ios_bundle_id TEXT,
+            icon_mime TEXT CHECK(icon_mime IS NULL OR icon_mime IN ('image/png','image/webp','image/jpeg')),
+            icon_updated_at TEXT,
             install_auth_type TEXT NOT NULL DEFAULT 'public' CHECK(install_auth_type IN ('public','password','question')),
             install_password_enc TEXT,
             install_question TEXT,
@@ -422,6 +431,8 @@ export class Store {
             initialized_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
           );
+          ALTER TABLE apps ADD COLUMN icon_mime TEXT CHECK(icon_mime IS NULL OR icon_mime IN ('image/png','image/webp','image/jpeg'));
+          ALTER TABLE apps ADD COLUMN icon_updated_at TEXT;
           ALTER TABLE apps ADD COLUMN install_auth_type TEXT NOT NULL DEFAULT 'public';
           ALTER TABLE apps ADD COLUMN install_password_enc TEXT;
           ALTER TABLE apps ADD COLUMN install_question TEXT;
@@ -588,6 +599,8 @@ export class Store {
       name: row.name,
       description: row.description,
       ios_bundle_id: row.ios_bundle_id,
+      icon_mime: row.icon_mime ?? null,
+      icon_updated_at: row.icon_updated_at ?? null,
       install_auth_type: row.install_auth_type,
       install_question: row.install_question,
       show_history: Boolean(row.show_history),
@@ -754,6 +767,12 @@ export class Store {
       authUpdatedAt,
       id,
     );
+    return this.appAdmin(id);
+  }
+
+  updateAppIcon(id: string, iconMime: AppIconMime | null, updatedAt: string | null = iconMime ? new Date().toISOString() : null): AppAdminRecord {
+    this.rawApp(id);
+    this.db.prepare('UPDATE apps SET icon_mime = ?, icon_updated_at = ? WHERE id = ?').run(iconMime, updatedAt, id);
     return this.appAdmin(id);
   }
 

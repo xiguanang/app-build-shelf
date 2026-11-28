@@ -9,6 +9,7 @@
 <section class="page-header">
   <div class="page-header-main">
     <div class="page-title-row">
+      <%- include('app-icon', { application, sizeClass: 'app-avatar app-avatar--header' }) %>
       <h1 class="page-title"><%= application.name %> · <%= release.display_version || t('common.noVersion') %></h1>
       <span class="release-platform release-platform--<%= release.platform %>"><%= release.platform === 'ios' ? 'iOS' : 'Android' %></span>
       <% if (release.environment) { %><span class="release-badge <%= envBadgeClass(release.environment) %>"><%= release.environment %></span><% } %>

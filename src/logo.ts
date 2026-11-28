@@ -1,6 +1,24 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+export type AppIconMime = 'image/png' | 'image/webp' | 'image/jpeg';
+export type AppIconExt = 'png' | 'webp' | 'jpg';
+
+export const APP_ICON_EXT: Record<AppIconMime, AppIconExt> = {
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/jpeg': 'jpg',
+};
+
+export const APP_ICON_EXTENSIONS: readonly AppIconExt[] = ['png', 'webp', 'jpg'];
+
+export interface RasterIconInfo {
+  mime: AppIconMime;
+  ext: AppIconExt;
+  width: number;
+  height: number;
+}
+
 export interface BrandLogoBase {
   src: string;
   loginSrc: string;
@@ -18,7 +36,11 @@ const WIDE_RATIO_THRESHOLD = 1.8;
 
 function parsePngSize(buffer: Buffer): { width: number; height: number } | null {
   if (buffer.length < 24) return null;
-  if (buffer[0] !== 0x89 || buffer[1] !== 0x50 || buffer[2] !== 0x4e || buffer[3] !== 0x47) return null;
+  if (
+    buffer[0] !== 0x89 || buffer[1] !== 0x50 || buffer[2] !== 0x4e || buffer[3] !== 0x47
+    || buffer[4] !== 0x0d || buffer[5] !== 0x0a || buffer[6] !== 0x1a || buffer[7] !== 0x0a
+  ) return null;
+  if (buffer.toString('ascii', 12, 16) !== 'IHDR') return null;
   const width = buffer.readUInt32BE(16);
   const height = buffer.readUInt32BE(20);
   return width > 0 && height > 0 ? { width, height } : null;
@@ -44,6 +66,49 @@ function parseWebpSize(buffer: Buffer): { width: number; height: number } | null
     const height = ((bits >> 14) & 0x3fff) + 1;
     return { width, height };
   }
+  return null;
+}
+
+function parseJpegSize(buffer: Buffer): { width: number; height: number } | null {
+  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) return null;
+  let offset = 2;
+  while (offset + 1 < buffer.length) {
+    if (buffer[offset] !== 0xff) return null;
+    while (offset < buffer.length && buffer[offset] === 0xff) offset++;
+    if (offset >= buffer.length) return null;
+    const marker = buffer[offset++];
+    // 独立无长度段（SOI/EOI/RSTn/TEM）
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    // SOS 进入熵编码扫描区，未读到 SOF 视为无效 JPEG 帧头
+    if (marker === 0xda) return null;
+    if (offset + 2 > buffer.length) return null;
+    const segmentLength = buffer.readUInt16BE(offset);
+    if (segmentLength < 2 || offset + segmentLength > buffer.length) return null;
+    const isSof = (marker >= 0xc0 && marker <= 0xc3)
+      || (marker >= 0xc5 && marker <= 0xc7)
+      || (marker >= 0xc9 && marker <= 0xcb)
+      || (marker >= 0xcd && marker <= 0xcf);
+    if (isSof) {
+      if (segmentLength < 7) return null;
+      const height = buffer.readUInt16BE(offset + 3);
+      const width = buffer.readUInt16BE(offset + 5);
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+    offset += segmentLength;
+  }
+  return null;
+}
+
+/**
+ * 依据二进制魔数与图像帧头识别受支持的光栅应用图标（PNG / WebP / JPEG），显式拒绝 SVG 与伪造文件。
+ */
+export function detectRasterIcon(buffer: Buffer): RasterIconInfo | null {
+  const png = parsePngSize(buffer);
+  if (png) return { mime: 'image/png', ext: 'png', ...png };
+  const webp = parseWebpSize(buffer);
+  if (webp) return { mime: 'image/webp', ext: 'webp', ...webp };
+  const jpeg = parseJpegSize(buffer);
+  if (jpeg) return { mime: 'image/jpeg', ext: 'jpg', ...jpeg };
   return null;
 }
 

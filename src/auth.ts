@@ -222,7 +222,7 @@ export function requireInitialized(store: Store): RequestHandler {
     if (req.path === '/setup' || req.path === '/api/setup' || req.path === '/healthz' || req.path.startsWith('/assets/')) {
       return next();
     }
-    if (req.path.startsWith('/api/') || req.path.startsWith('/install/') || /\/(download|qr)(\/|$)/.test(req.path)) {
+    if (req.path.startsWith('/api/') || req.path.startsWith('/install/') || /\/(download|qr|icon)(\/|$)/.test(req.path)) {
       return next(httpError(503, 'SYSTEM_NOT_INITIALIZED', 'error.systemNotInitializedSetup'));
     }
     return res.redirect('/setup');
@@ -256,7 +256,7 @@ export const safeReturnTo = (value: unknown) =>
 export function requireAdmin(): RequestHandler {
   return (req, res, next) => {
     if (!res.locals.admin) {
-      if (req.path.startsWith('/api/') || /\/qr$/.test(req.path)) {
+      if (req.path.startsWith('/api/') || /\/(qr|icon)$/.test(req.path)) {
         return next(httpError(401, 'LOGIN_REQUIRED', 'error.loginRequired'));
       }
       return res.redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(req.path))}`);

@@ -1,0 +1,8 @@
+<% const _iconSrc = appIconUrl(application, typeof releaseId !== 'undefined' ? releaseId : null); %>
+<% const _initial = Array.from((application.name || '').trim())[0] || 'A'; %>
+<% const _tone = avatarTone(application.id || application.name || ''); %>
+<% if (_iconSrc) { %>
+  <div class="<%= sizeClass %> is-image" aria-hidden="true"><img src="<%= _iconSrc %>" alt=""></div>
+<% } else { %>
+  <div class="<%= sizeClass %> avatar-tone-<%= _tone %>" aria-hidden="true"><%= _initial %></div>
+<% } %>

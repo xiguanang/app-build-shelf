@@ -7,6 +7,7 @@
 <section class="page-header">
   <div class="page-header-main">
     <div class="page-title-row">
+      <%- include('app-icon', { application, sizeClass: 'app-avatar app-avatar--header' }) %>
       <h1 class="page-title"><%= application.name %></h1>
       <span class="count-badge"><%= t(releases.length === 1 ? 'app.releaseCountOne' : 'app.releaseCountMany', { count: releases.length }) %></span>
       <span class="install-auth-pill install-auth-pill--<%= application.install_auth_type %>"><%= authTypeLabel(application.install_auth_type) %></span>

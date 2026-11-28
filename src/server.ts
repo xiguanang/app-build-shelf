@@ -3,7 +3,7 @@ import type { Express, ErrorRequestHandler } from 'express';
 import ejs from 'ejs';
 import { accessSync, constants } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { rateLimit } from 'express-rate-limit';
 import QRCode from 'qrcode';
 import type { Config } from './config.ts';
@@ -22,8 +22,8 @@ import {
   parseSiteText,
   publicOrigin,
 } from './config.ts';
-import type { Store, SystemSettingsRecord, SystemSettingsUpdatePatch } from './db.ts';
-import { Storage } from './storage.ts';
+import type { AppRecord, Store, SystemSettingsRecord, SystemSettingsUpdatePatch } from './db.ts';
+import { MAX_APP_ICON_BYTES, Storage } from './storage.ts';
 import {
   RESET_TTL_SECONDS,
   UNLOCK_TTL_SECONDS,
@@ -126,7 +126,7 @@ export function createApp(options?: AppOptions): Express {
       'Cache-Control': 'private, no-store',
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     });
     const sys = store.initialized ? store.system() : null;
     res.locals.admin = null;
@@ -136,6 +136,17 @@ export function createApp(options?: AppOptions): Express {
     res.locals.brandLogo = resolveBrandLogo(brandLogoBase, sys?.site_logo_show_name ?? null);
     res.locals.environments = sys ? sys.environments : [...DEFAULT_ENVIRONMENTS];
     res.locals.buildTags = sys ? sys.build_tags : [...DEFAULT_BUILD_TAGS];
+    res.locals.maxAppIconBytes = MAX_APP_ICON_BYTES;
+    res.locals.appIconUrl = (application: Pick<AppRecord, 'id' | 'icon_mime' | 'icon_updated_at'>, releaseId?: string | null) => {
+      if (!application.icon_mime) return null;
+      const version = application.icon_updated_at ? `?v=${encodeURIComponent(application.icon_updated_at)}` : '';
+      return releaseId ? `/s/${releaseId}/icon${version}` : `/apps/${application.id}/icon${version}`;
+    };
+    res.locals.avatarTone = (id: string) => {
+      let hash = 0;
+      for (let i = 0; i < id.length; i++) hash = ((hash << 5) - hash + id.charCodeAt(i)) | 0;
+      return Math.abs(hash) % 6;
+    };
     res.locals.envBadgeClass = (value: string | null) =>
       !value ? 'release-badge--empty' : BUILTIN_ENV_BADGES.has(value) ? `release-badge--${value}` : 'release-badge--env-custom';
     res.locals.tagBadgeClass = (value: string | null) =>
@@ -470,6 +481,40 @@ export function createApp(options?: AppOptions): Express {
     res.json({ returnTo: '/apps' });
   });
 
+  const sendAppIcon = async (res: express.Response, application: AppRecord, next: express.NextFunction) => {
+    const filePath = storage.iconPath(application);
+    if (!application.icon_mime || !filePath || !await storage.iconAvailable(application)) {
+      throw httpError(404, 'ICON_NOT_FOUND', 'error.iconNotFound');
+    }
+    res.sendFile(basename(filePath), {
+      root: dirname(filePath),
+      dotfiles: 'deny',
+      etag: false,
+      lastModified: false,
+      cacheControl: false,
+      headers: {
+        'Cache-Control': 'private, no-store',
+        'Content-Type': application.icon_mime,
+        'X-Content-Type-Options': 'nosniff',
+      },
+    }, error => { if (error) next(error); });
+  };
+
+  app.get('/apps/:appId/icon', requireAdmin(), async (req, res, next) => {
+    const application = store.app(String(req.params.appId));
+    await sendAppIcon(res, application, next);
+  });
+
+  app.put('/api/apps/:appId/icon', requireAdmin(), async (req, res) => {
+    const appRecord = await storage.saveIcon(req, String(req.params.appId));
+    res.json({ app: appRecord });
+  });
+
+  app.delete('/api/apps/:appId/icon', requireAdmin(), async (req, res) => {
+    const appRecord = await storage.removeIcon(String(req.params.appId));
+    res.json({ app: appRecord });
+  });
+
   app.get('/api/apps/:appId/releases', requireAdmin(), (req, res) => res.json({ releases: store.releases(String(req.params.appId)) }));
 
   app.post('/api/apps/:appId/releases', requireAdmin(), async (req, res) => {
@@ -578,6 +623,12 @@ export function createApp(options?: AppOptions): Express {
     res.json({ unlocked: true, returnTo: `/s/${release.id}` });
   });
 
+  app.get('/s/:releaseId/icon', async (req, res, next) => {
+    const release = store.release(String(req.params.releaseId));
+    const application = store.app(release.app_id);
+    await sendAppIcon(res, application, next);
+  });
+
   app.get('/s/:releaseId/qr', async (req, res) => {
     const release = store.release(String(req.params.releaseId));
     const application = store.app(release.app_id);
@@ -648,7 +699,7 @@ export function createApp(options?: AppOptions): Express {
     res.removeHeader('Content-Disposition');
     res.removeHeader('Content-Length');
     res.set('Cache-Control', 'private, no-store');
-    if (req.path.startsWith('/api/') || req.path.startsWith('/install/') || /\/(download|qr)(\/|$)/.test(req.path)) {
+    if (req.path.startsWith('/api/') || req.path.startsWith('/install/') || /\/(download|qr|icon)(\/|$)/.test(req.path)) {
       res.status(status).type('json').json({ error: { code, message } });
     } else {
       res.status(status).type('html').render('error', { title: t('title.error'), status, message });

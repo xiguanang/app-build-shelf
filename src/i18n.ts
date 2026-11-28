@@ -93,5 +93,14 @@ export function clientMessages(locale: Locale) {
     uploadUncertain: t('client.uploadUncertain'),
     uploadSuccess: t('client.uploadSuccess'),
     uploadFailed: t('client.uploadFailed'),
+    iconUploading: t('client.iconUploading'),
+    iconSaved: t('client.iconSaved'),
+    iconRemoved: t('client.iconRemoved'),
+    iconRemoving: t('client.iconRemoving'),
+    iconInvalidType: t('client.iconInvalidType'),
+    iconTooLarge: t('client.iconTooLarge'),
+    iconSelected: t('client.iconSelected'),
+    iconPasted: t('client.iconPasted'),
+    iconUploadFailedAfterCreate: t('client.iconUploadFailedAfterCreate'),
   };
 }

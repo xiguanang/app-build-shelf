@@ -21,7 +21,7 @@
         <div>
           <div class="app-card-top">
             <div class="app-card-ident">
-              <div class="app-avatar" aria-hidden="true"><%= Array.from((application.name || '').trim())[0] || 'A' %></div>
+              <%- include('app-icon', { application, sizeClass: 'app-avatar' }) %>
               <div class="app-card-title-wrap">
                 <h2 class="app-card-title"><%= application.name %></h2>
                 <div class="app-card-bundle"><%= application.ios_bundle_id || t('common.notConfiguredIosBundleId') %></div>
@@ -48,6 +48,23 @@
         <span class="field-label"><%= t('apps.nameLabel') %></span>
         <input class="input" name="name" required placeholder="<%= t('apps.namePlaceholder') %>">
       </label>
+      <div class="field icon-picker" data-icon-picker data-icon-mode="deferred" data-max-bytes="<%= maxAppIconBytes %>">
+        <span class="field-label"><%= t('apps.iconLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
+        <div class="icon-picker-row">
+          <div class="icon-preview-slot" data-icon-preview>
+            <div class="app-avatar app-avatar--picker avatar-tone-0" aria-hidden="true">A</div>
+          </div>
+          <label class="icon-dropzone" data-icon-dropzone>
+            <span class="icon-dropzone-title" data-icon-label><%= t('apps.iconDropTitle') %></span>
+            <input type="file" accept="image/png,image/webp,image/jpeg" data-icon-input>
+            <span class="field-hint"><%= t('apps.iconHint') %></span>
+          </label>
+        </div>
+        <div class="icon-picker-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-icon-clear hidden><%= t('apps.iconClear') %></button>
+          <span class="icon-picker-status" data-icon-status role="status" aria-live="polite"></span>
+        </div>
+      </div>
       <label class="field">
         <span class="field-label"><%= t('apps.descLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
         <textarea class="textarea" name="description" rows="3" placeholder="<%= t('apps.descPlaceholder') %>"></textarea>
