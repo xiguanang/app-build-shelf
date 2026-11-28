@@ -2,6 +2,8 @@
 
 [English](README.md)
 
+![AppBuildShelf 产品总览](assets/readme/zh-CN/hero-banner.png)
+
 面向小团队、可自行部署的轻量应用测试包分发平台。集中管理 Android APK 与 iOS IPA，支持首次安装向导、应用级访问门禁与独立对外版本安装页。
 
 基于 TypeScript、Express、EJS 与 SQLite 构建，单机单实例运行，安装包存储于独立数据目录。
@@ -14,6 +16,37 @@
 - **防直链盗刷保护**：安装包下载统一由安装页发放短时有效链接，防止包文件被绕过验证直接抓取，同时不影响 Android 下载与 iOS 扫码在线安装。
 - **开箱即用与安全找回**：首次打开浏览器即可完成管理员账号初始化，无需提前在配置文件里写密码；忘记密码时，也可通过服务器配置安全找回。
 - **品牌与多语言定制**：支持自定义站点名称、Logo 与页脚文案，内置中文与英文界面及自定义时区，轻松融入团队内部环境。
+
+## 界面预览
+
+### 移动端扫码安装流程（访问门禁 -> 一键安装 -> 历史版本）
+
+![移动端扫码安装流程](assets/readme/zh-CN/mobile-install.png)
+
+### 应用列表与创建应用
+
+![应用列表与创建应用](assets/readme/zh-CN/apps-overview.png)
+
+### 版本归档与上传发版
+
+![版本归档与上传发版](assets/readme/zh-CN/app-releases.png)
+
+### 版本详情、二维码与一键复制分享
+
+![版本详情与扫码分享](assets/readme/zh-CN/release-share.png)
+
+<details>
+<summary>更多界面：首次安装向导与系统设置</summary>
+
+#### 首次安装向导（`/setup`）
+
+![首次安装向导](assets/readme/zh-CN/first-run-setup.png)
+
+#### 系统设置（`/settings`）
+
+![系统设置](assets/readme/zh-CN/system-settings.png)
+
+</details>
 
 ## 快速开始
 

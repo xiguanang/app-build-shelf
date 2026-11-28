@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md)
 
+![AppBuildShelf Overview](assets/readme/en/hero-banner.png)
+
 A lightweight, self-hosted mobile app distribution platform for small teams. Manage Android APK and iOS IPA test builds with a first-run setup wizard, per-app install gates, and dedicated release install pages.
 
 Built with TypeScript, Express, EJS, and SQLite. Runs as a single instance with an isolated package storage directory.
@@ -14,6 +16,37 @@ Built with TypeScript, Express, EJS, and SQLite. Runs as a single instance with 
 - **Protected package downloads**: Downloads use short-lived links issued from the install page to prevent direct hotlinking and scraping while keeping Android downloads and iOS over-the-air installation seamless.
 - **Guided first-time setup & password recovery**: Initialize the admin account right in the browser on first launch with no preconfigured passwords, and safely recover access via server configuration if the password is forgotten.
 - **Branding & localization**: Customize the site name, logo, and footer, and choose between English and Chinese interfaces with your preferred time zone.
+
+## Screenshots
+
+### Mobile Install Flow (Access Gate -> One-Tap Install -> Release History)
+
+![Mobile Install Flow](assets/readme/en/mobile-install.png)
+
+### App Overview & Per-App Access Control
+
+![App Overview](assets/readme/en/apps-overview.png)
+
+### Release Archive & Package Upload
+
+![Release Archive and Upload](assets/readme/en/app-releases.png)
+
+### Release Detail, QR Code & One-Click Share Copy
+
+![Release Detail and QR Share](assets/readme/en/release-share.png)
+
+<details>
+<summary>More screenshots: First-Run Setup Wizard &amp; System Settings</summary>
+
+#### Guided First-Run Setup (`/setup`)
+
+![First-Run Setup Wizard](assets/readme/en/first-run-setup.png)
+
+#### System Settings (`/settings`)
+
+![System Settings](assets/readme/en/system-settings.png)
+
+</details>
 
 ## Quick Start
 
