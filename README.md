@@ -77,6 +77,8 @@ npm run build
 npm start
 ```
 
+For local build-and-upload deployment, env file vs. inline environment injection, and `systemd` / PM2 setup, see the [Deploy with Node.js Wiki Guide](https://github.com/xiguanang/app-build-shelf/wiki/Deploy-with-Node).
+
 ### Option 2: Run with Docker Compose
 
 The repository includes [Dockerfile](Dockerfile) and [compose.yaml](compose.yaml). The container runs as the non-root `node` user and stores all runtime data in `/data`.

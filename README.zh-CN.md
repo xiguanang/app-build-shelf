@@ -77,6 +77,8 @@ npm run build
 npm start
 ```
 
+如需本地打包上传服务器、了解独立 env 文件与启动命令直接注入两种配置方式，以及 `systemd` / PM2 常驻部署，详见 [Node.js 部署指南（Wiki）](https://github.com/xiguanang/app-build-shelf/wiki/Deploy-with-Node.zh-CN)。
+
 ### 方式二：Docker Compose 部署
 
 仓库提供 [Dockerfile](Dockerfile) 与 [compose.yaml](compose.yaml)。容器以非 root 用户 `node` 运行，所有运行数据存于容器内 `/data`。
