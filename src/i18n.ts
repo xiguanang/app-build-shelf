@@ -8,7 +8,25 @@ export type TranslateParams = Record<string, string | number>;
 export type Translator = (key: MessageKey, params?: TranslateParams) => string;
 
 export const DEFAULT_LOCALE: Locale = 'zh-CN';
-export const DEFAULT_TIME_ZONE = 'Asia/Shanghai';
+export const MAX_TIME_ZONE_LENGTH = 64;
+
+export const COMMON_TIME_ZONES = [
+  'UTC',
+  'Asia/Shanghai',
+  'Asia/Hong_Kong',
+  'Asia/Taipei',
+  'Asia/Tokyo',
+  'Asia/Seoul',
+  'Asia/Singapore',
+  'Europe/London',
+  'Europe/Berlin',
+  'Europe/Paris',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'Australia/Sydney',
+] as const;
 
 const dictionaries: Record<Locale, Messages> = {
   'zh-CN': zhCN,
@@ -39,14 +57,64 @@ export function parseLocale(raw: string | undefined): Locale {
 }
 
 /**
- * 校验并解析可选 TIME_ZONE（IANA 时区名称），未填写时默认 Asia/Shanghai。
+ * 校验字符串是否为合法且受当前运行时支持的 IANA 时区名称。
  */
-export function parseTimeZone(raw: string | undefined): string {
-  const trimmed = raw?.trim();
-  if (!trimmed) return DEFAULT_TIME_ZONE;
+export function isValidTimeZone(value: string): boolean {
+  if (!value || value.length > MAX_TIME_ZONE_LENGTH) return false;
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: trimmed });
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
   } catch {
+    return false;
+  }
+}
+
+/**
+ * 获取当前 Node.js 进程运行环境的默认时区（按 TZ > 系统时区 > UTC 顺序回退）。
+ */
+export function getSystemTimeZone(): string {
+  try {
+    const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (detected && isValidTimeZone(detected)) return detected;
+  } catch {
+    // ignore runtime detection error and fall back to UTC
+  }
+  return 'UTC';
+}
+
+/**
+ * 解析最终用于页面时间格式化的有效时区；未配置时自动跟随服务器时区。
+ */
+export function resolveTimeZone(timeZone: string | null | undefined): string {
+  return timeZone?.trim() || getSystemTimeZone();
+}
+
+/**
+ * 返回供后台系统设置下拉菜单使用的常用时区与其余全部 IANA 时区列表。
+ */
+export function getTimeZoneOptions(current: string | null = null): { common: string[]; all: string[] } {
+  const common = [...COMMON_TIME_ZONES];
+  const commonSet = new Set<string>(common);
+  let supported: string[] = [];
+  try {
+    supported = Intl.supportedValuesOf('timeZone').filter(zone => !commonSet.has(zone));
+  } catch {
+    supported = [];
+  }
+  const trimmedCurrent = current?.trim();
+  if (trimmedCurrent && !commonSet.has(trimmedCurrent) && !supported.includes(trimmedCurrent)) {
+    supported = [trimmedCurrent, ...supported].sort((a, b) => a.localeCompare(b));
+  }
+  return { common, all: supported };
+}
+
+/**
+ * 校验并解析可选 TIME_ZONE（IANA 时区名称），留空时返回 null 表示跟随服务器时区。
+ */
+export function parseTimeZone(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  if (!isValidTimeZone(trimmed)) {
     throw new Error('TIME_ZONE must be a valid IANA time zone');
   }
   return trimmed;
@@ -63,10 +131,10 @@ export function createTranslator(locale: Locale): Translator {
   return (key, params) => translate(locale, key, params);
 }
 
-export function formatDateTime(value: string | null, locale: Locale, timeZone: string): string {
+export function formatDateTime(value: string | null, locale: Locale, timeZone?: string | null): string {
   if (!value) return translate(locale, 'common.noReleasesYet');
   return new Intl.DateTimeFormat(locale, {
-    timeZone,
+    timeZone: resolveTimeZone(timeZone),
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(value));

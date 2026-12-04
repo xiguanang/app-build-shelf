@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadConfig } from '../dist/src/config.js';
 import { Store } from '../dist/src/db.js';
+import { getSystemTimeZone, resolveTimeZone } from '../dist/src/i18n.js';
 import { createApp } from '../dist/src/server.js';
 
 const parent = new URL('../.tmp/i18n-tests/', import.meta.url).pathname;
@@ -70,7 +71,9 @@ test('loadConfig parses APP_LOCALE and TIME_ZONE', async t => {
 
   const defaults = makeConfig(dir);
   assert.equal(defaults.locale, 'zh-CN');
-  assert.equal(defaults.timeZone, 'Asia/Shanghai');
+  assert.equal(defaults.timeZone, null);
+  assert.equal(makeConfig(dir, { TIME_ZONE: '   ' }).timeZone, null);
+  assert.equal(resolveTimeZone(defaults.timeZone), getSystemTimeZone());
 
   for (const raw of ['', '   ', 'zh', 'ZH-cn', 'zh_CN', 'zh-Hans']) {
     assert.equal(makeConfig(dir, { APP_LOCALE: raw }).locale, 'zh-CN');
@@ -207,6 +210,7 @@ test('APP_LOCALE=en renders English pages, client i18n payload, UTC timestamps, 
 
   const systemSettingsHtml = await (await req('/settings', { cookie: adminCookie })).text();
   assert.match(systemSettingsHtml, /Site Branding/);
+  assert.match(systemSettingsHtml, /name="time_zone"/);
   assert.match(systemSettingsHtml, /Release Environments &amp; Build Tags/);
   assert.match(systemSettingsHtml, /Administrator Account &amp; Password/);
   assert.doesNotMatch(systemSettingsHtml, /[\u4e00-\u9fff]/);

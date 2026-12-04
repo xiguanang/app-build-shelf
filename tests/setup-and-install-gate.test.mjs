@@ -10,6 +10,7 @@ import { Store } from '../dist/src/db.js';
 import { Storage } from '../dist/src/storage.js';
 import { createApp } from '../dist/src/server.js';
 import { hashPassword, signSession } from '../dist/src/auth.js';
+import { formatDateTime, getSystemTimeZone } from '../dist/src/i18n.js';
 
 const parent = new URL('../.tmp/phase-05-setup-gate/', import.meta.url).pathname;
 
@@ -112,7 +113,7 @@ test('zero-secret fresh startup stays uninitialized until /setup completes and p
   });
   assert.equal(init.status, 201);
   assert.equal(s.store.initialized, true);
-  assert.equal(s.store.db.pragma('user_version', { simple: true }), 4);
+  assert.equal(s.store.db.pragma('user_version', { simple: true }), 5);
   assert.equal(s.store.system().site_name, '大王分发站');
   assert.equal(s.store.system().site_footer, '内部测试专用 · 禁止外传');
   assert.equal(s.store.system().public_base_url, 'https://apps.example.com');
@@ -162,7 +163,7 @@ test('existing schema v2 database prompts /setup and upgrades cleanly to v3 pres
 
   const init = await s.req('/api/setup', { method: 'POST', body: { username: 'migrator', password: 'strong-password-1', confirmPassword: 'strong-password-1' } });
   assert.equal(init.status, 201);
-  assert.equal(s.store.db.pragma('user_version', { simple: true }), 4);
+  assert.equal(s.store.db.pragma('user_version', { simple: true }), 5);
   const migratedApp = s.store.appAdmin('app-v2');
   assert.equal(migratedApp.name, '老版本应用');
   assert.equal(migratedApp.install_auth_type, 'public');
@@ -410,7 +411,7 @@ test('existing schema v3 database auto-migrates cleanly to v4 with legacy env ba
     },
   });
   assert.equal(s.store.initialized, true);
-  assert.equal(s.store.db.pragma('user_version', { simple: true }), 4);
+  assert.equal(s.store.db.pragma('user_version', { simple: true }), 5);
   const sys = s.store.system();
   assert.equal(sys.admin_username, 'legacy-admin');
   assert.equal(sys.session_version, 2);
@@ -778,4 +779,203 @@ test('custom release environments and build tags work across /setup, /settings, 
   const migrated = (await migrateLegacyEdit.json()).release;
   assert.equal(migrated.environment, 'prod');
   assert.equal(migrated.build_tag, null);
+});
+
+test('existing schema v4 database auto-migrates cleanly to v5 with optional TIME_ZONE seed', async t => {
+  const createV4Db = async (dir) => {
+    const db = new Database(join(dir, 'app.sqlite'));
+    const now = new Date().toISOString();
+    const pwdHash = await hashPassword('v4-admin-pass-1');
+    db.exec(`
+      CREATE TABLE system_settings (
+        id INTEGER PRIMARY KEY CHECK(id = 1),
+        admin_username TEXT NOT NULL,
+        admin_password_hash TEXT NOT NULL,
+        secret TEXT NOT NULL,
+        session_version INTEGER NOT NULL DEFAULT 1,
+        site_name TEXT,
+        site_footer TEXT,
+        site_logo_show_name INTEGER,
+        public_base_url TEXT,
+        allowed_origins TEXT NOT NULL DEFAULT '',
+        environments TEXT NOT NULL DEFAULT 'qa,stage',
+        build_tags TEXT NOT NULL DEFAULT 'preview,development,adhoc',
+        max_package_bytes INTEGER NOT NULL DEFAULT 262144000,
+        session_ttl_seconds INTEGER NOT NULL DEFAULT 604800,
+        initialized_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE apps (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT,
+        created_at TEXT NOT NULL,
+        ios_bundle_id TEXT,
+        icon_mime TEXT,
+        icon_updated_at TEXT,
+        install_auth_type TEXT NOT NULL DEFAULT 'public',
+        install_password_enc TEXT,
+        install_question TEXT,
+        install_answer_enc TEXT,
+        show_history INTEGER NOT NULL DEFAULT 0,
+        install_auth_updated_at TEXT NOT NULL
+      );
+      CREATE TABLE releases (
+        id TEXT PRIMARY KEY,
+        app_id TEXT NOT NULL REFERENCES apps(id),
+        platform TEXT NOT NULL,
+        environment TEXT,
+        build_tag TEXT,
+        display_version TEXT,
+        build_version TEXT,
+        bundle_id TEXT,
+        release_notes TEXT,
+        original_filename TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        published_at TEXT NOT NULL
+      );
+      PRAGMA user_version = 4;
+    `);
+    db.prepare('INSERT INTO system_settings VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(
+      'v4-admin',
+      pwdHash,
+      'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+      1,
+      'V4 站点',
+      null,
+      null,
+      'https://v4.example.com',
+      'http://localhost:3000',
+      'qa,stage',
+      'preview,development,adhoc',
+      262144000,
+      604800,
+      now,
+      now,
+    );
+    db.prepare('INSERT INTO apps (id,name,description,created_at,ios_bundle_id,install_auth_type,show_history,install_auth_updated_at) VALUES (?,?,?,?,?,?,?,?)')
+      .run('app-v4', 'V4 应用', '保留数据', now, null, 'public', 0, now);
+    db.close();
+  };
+
+  const dirWithSeed = await tempDir(t);
+  await createV4Db(dirWithSeed);
+  const seeded = await bootService(t, {
+    dataDir: dirWithSeed,
+    initialized: false,
+    envOverrides: { TIME_ZONE: 'America/New_York' },
+  });
+  assert.equal(seeded.store.db.pragma('user_version', { simple: true }), 5);
+  assert.equal(seeded.store.system().time_zone, 'America/New_York');
+  assert.equal(seeded.store.system().site_name, 'V4 站点');
+  assert.equal(seeded.store.appAdmin('app-v4').name, 'V4 应用');
+
+  const dirAuto = await tempDir(t);
+  await createV4Db(dirAuto);
+  const auto = await bootService(t, {
+    dataDir: dirAuto,
+    initialized: false,
+  });
+  assert.equal(auto.store.db.pragma('user_version', { simple: true }), 5);
+  assert.equal(auto.store.system().time_zone, null);
+});
+
+test('system settings time_zone defaults to server time zone, validates IANA zones, updates rendered timestamps and resets to auto', async t => {
+  const s = await bootService(t, {
+    initialized: true,
+    envOverrides: { TIME_ZONE: 'UTC' },
+    initOptions: { time_zone: 'UTC' },
+  });
+
+  const loginRes = await s.req('/api/auth/login', {
+    method: 'POST',
+    body: { username: 'admin', password: 'admin-secret-123' },
+  });
+  assert.equal(loginRes.status, 200);
+  const cookie = loginRes.headers.get('set-cookie').split(';')[0];
+
+  const appRes = await s.req('/api/apps', {
+    method: 'POST',
+    cookie,
+    body: { name: 'Timezone App' },
+  });
+  assert.equal(appRes.status, 201);
+  const { app } = await appRes.json();
+
+  const uploadRes = await s.req(`/api/apps/${app.id}/releases`, {
+    method: 'POST',
+    cookie,
+    body: makeUpload('apk-tz', 'tz.apk', { display_version: '1.0.0', build_version: '1' }),
+  });
+  assert.equal(uploadRes.status, 201);
+  const { release } = await uploadRes.json();
+
+  // 初始设置来自 initOptions: UTC
+  const initialGet = await (await s.req('/api/settings', { cookie })).json();
+  assert.equal(initialGet.settings.time_zone, 'UTC');
+
+  // 非法值被 400 INVALID_TIME_ZONE 拒绝
+  for (const invalidZone of ['Mars/Phobos', 123, { zone: 'UTC' }]) {
+    const badRes = await s.req('/api/settings', {
+      method: 'PATCH',
+      cookie,
+      body: { time_zone: invalidZone },
+    });
+    assert.equal(badRes.status, 400);
+    assert.equal((await badRes.json()).error.code, 'INVALID_TIME_ZONE');
+  }
+
+  // 切换为 Asia/Shanghai 并校验页面展示时间即时变更
+  const shanghaiRes = await s.req('/api/settings', {
+    method: 'PATCH',
+    cookie,
+    body: { time_zone: 'Asia/Shanghai' },
+  });
+  assert.equal(shanghaiRes.status, 200);
+  assert.equal((await shanghaiRes.json()).settings.time_zone, 'Asia/Shanghai');
+
+  const shanghaiFormatted = formatDateTime(release.published_at, 'zh-CN', 'Asia/Shanghai');
+  const utcFormatted = formatDateTime(release.published_at, 'zh-CN', 'UTC');
+  const releaseShanghaiHtml = await (await s.req(`/releases/${release.id}`, { cookie })).text();
+  assert.ok(releaseShanghaiHtml.includes(shanghaiFormatted));
+
+  // 切换回 UTC 对比渲染结果
+  const utcRes = await s.req('/api/settings', {
+    method: 'PATCH',
+    cookie,
+    body: { time_zone: 'UTC' },
+  });
+  assert.equal(utcRes.status, 200);
+  const releaseUtcHtml = await (await s.req(`/releases/${release.id}`, { cookie })).text();
+  assert.ok(releaseUtcHtml.includes(utcFormatted));
+  if (shanghaiFormatted !== utcFormatted) {
+    assert.ok(!releaseUtcHtml.includes(shanghaiFormatted));
+  }
+
+  // 清空为空字符串或 auto 恢复为跟随服务器时区（即使启动时配置了 TIME_ZONE=UTC 也不再回退环境变量）
+  const resetEmptyRes = await s.req('/api/settings', {
+    method: 'PATCH',
+    cookie,
+    body: { time_zone: '' },
+  });
+  assert.equal(resetEmptyRes.status, 200);
+  assert.equal((await resetEmptyRes.json()).settings.time_zone, null);
+
+  const serverTimeZone = getSystemTimeZone();
+  const serverFormatted = formatDateTime(release.published_at, 'zh-CN', serverTimeZone);
+  const releaseServerHtml = await (await s.req(`/releases/${release.id}`, { cookie })).text();
+  assert.ok(releaseServerHtml.includes(serverFormatted));
+
+  const settingsHtml = await (await s.req('/settings', { cookie })).text();
+  assert.ok(settingsHtml.includes(`跟随服务器时区（当前：${serverTimeZone}）`));
+
+  // 同时验证 'auto' 也会归一为 null
+  assert.equal((await s.req('/api/settings', { method: 'PATCH', cookie, body: { time_zone: 'UTC' } })).status, 200);
+  const resetAutoRes = await s.req('/api/settings', {
+    method: 'PATCH',
+    cookie,
+    body: { time_zone: 'auto' },
+  });
+  assert.equal(resetAutoRes.status, 200);
+  assert.equal((await resetAutoRes.json()).settings.time_zone, null);
 });

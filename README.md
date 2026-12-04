@@ -112,7 +112,7 @@ By default, `compose.yaml` binds `127.0.0.1:3000` for a reverse proxy running on
 
 ## Configuration
 
-`npm run dev` and `npm start` load `.env` from the working directory; existing process environment variables take precedence. Restart the service after changing infrastructure environment variables. Site name, footer, logo title visibility, public site URL, allowed admin origins, release environments and build tags, max upload size (MiB), and admin session lifetime (days) are persisted in SQLite and take effect immediately via `/setup` and **System Settings** (`/settings`).
+`npm run dev` and `npm start` load `.env` from the working directory; existing process environment variables take precedence. Restart the service after changing infrastructure environment variables. Site name, footer, logo title visibility, public site URL, allowed admin origins, release environments and build tags, max upload size (MiB), admin session lifetime (days), and display time zone are persisted in SQLite and take effect immediately via `/setup` and **System Settings** (`/settings`).
 
 | Variable | Description and default |
 | --- | --- |
@@ -120,7 +120,7 @@ By default, `compose.yaml` binds `127.0.0.1:3000` for a reverse proxy running on
 | `PASSWORD_RESET_ENABLED` | Optional boolean, default `false`. Set to `true` only during emergency admin password recovery. |
 | `PASSWORD_RESET_SECRET` | Required when `PASSWORD_RESET_ENABLED=true`, at least 16 characters. |
 | `APP_LOCALE` | Optional display language: `zh-CN` (default) or `en` (accepts aliases such as `zh`, `en-US`). Invalid values fail fast on startup. |
-| `TIME_ZONE` | Optional IANA time zone for rendered timestamps (e.g. `UTC`, `America/New_York`). Default: `Asia/Shanghai`. |
+| `TIME_ZONE` | Optional IANA time zone seed for initial `/setup` or v4->v5 migration (e.g. `UTC`, `Asia/Shanghai`). Leave empty to follow the server's own time zone; once initialized, manage it in **System Settings**. |
 | `DATA_DIR` | Optional absolute path. Defaults to `data/` under the project root (`/data` inside Docker). |
 | `NODE_ENV` | `development` locally, `production` for production. |
 | `HOST`, `PORT` | Defaults: `127.0.0.1`, `3000`. |

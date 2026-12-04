@@ -82,6 +82,25 @@
             <span class="field-hint"><%= t('systemSettings.sessionTtlDaysHint') %></span>
           </label>
         </div>
+        <label class="field">
+          <span class="field-label"><%= t('systemSettings.timeZoneLabel') %></span>
+          <select class="select" name="time_zone" aria-label="<%= t('systemSettings.timeZoneLabel') %>">
+            <option value="" <%= !settings.time_zone ? 'selected' : '' %>><%= t('systemSettings.timeZoneAuto', { zone: serverTimeZone }) %></option>
+            <optgroup label="<%= t('systemSettings.timeZoneCommonGroup') %>">
+              <% for (const zone of timeZoneOptions.common) { %>
+                <option value="<%= zone %>" <%= settings.time_zone === zone ? 'selected' : '' %>><%= zone %></option>
+              <% } %>
+            </optgroup>
+            <% if (timeZoneOptions.all.length) { %>
+              <optgroup label="<%= t('systemSettings.timeZoneAllGroup') %>">
+                <% for (const zone of timeZoneOptions.all) { %>
+                  <option value="<%= zone %>" <%= settings.time_zone === zone ? 'selected' : '' %>><%= zone %></option>
+                <% } %>
+              </optgroup>
+            <% } %>
+          </select>
+          <span class="field-hint"><%= t('systemSettings.timeZoneHint', { effective: effectiveTimeZone, preview: timeZonePreview }) %></span>
+        </label>
         <button class="btn btn-primary" type="submit"><%= t('systemSettings.saveRuntimeSubmit') %></button>
         <p class="feedback" role="status" aria-live="polite"></p>
       </form>

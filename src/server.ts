@@ -20,6 +20,7 @@ import {
   parseReleaseTagOptions,
   parseSiteLogoShowName,
   parseSiteText,
+  parseTimeZoneSetting,
   publicOrigin,
 } from './config.ts';
 import type { AppRecord, Store, SystemSettingsRecord, SystemSettingsUpdatePatch } from './db.ts';
@@ -51,7 +52,7 @@ import {
   verifyResetSecret,
 } from './auth.ts';
 import { HttpError, httpError } from './errors.ts';
-import { DEFAULT_LOCALE, clientMessages, createTranslator, formatDateTime } from './i18n.ts';
+import { DEFAULT_LOCALE, clientMessages, createTranslator, formatDateTime, getSystemTimeZone, getTimeZoneOptions, resolveTimeZone } from './i18n.ts';
 import { manifestXml, sharePageUrl, signedInstallUrl } from './install.ts';
 import { detectBrandLogoFiles, resolveBrandLogo } from './logo.ts';
 
@@ -107,6 +108,7 @@ export function createApp(options?: AppOptions): Express {
     build_tags: record.build_tags,
     max_package_bytes: record.max_package_bytes,
     session_ttl_seconds: record.session_ttl_seconds,
+    time_zone: record.time_zone,
     initialized_at: record.initialized_at,
     updated_at: record.updated_at,
   });
@@ -152,7 +154,8 @@ export function createApp(options?: AppOptions): Express {
     res.locals.tagBadgeClass = (value: string | null) =>
       !value ? 'release-badge--empty' : BUILTIN_TAG_BADGES.has(value) ? `release-badge--${value}` : 'release-badge--tag-custom';
     res.locals.passwordResetEnabled = config.passwordResetEnabled;
-    res.locals.formatTime = (value: string | null) => formatDateTime(value, config.locale, config.timeZone);
+    const effectiveTimeZone = sys ? resolveTimeZone(sys.time_zone) : resolveTimeZone(config.timeZone);
+    res.locals.formatTime = (value: string | null) => formatDateTime(value, config.locale, effectiveTimeZone);
     res.locals.formatSize = (value: number) => `${(value / 1048576).toFixed(2)} MiB`;
     res.locals.authTypeLabel = (value: string) =>
       value === 'password' ? t('authType.password') : value === 'question' ? t('authType.question') : t('authType.public');
@@ -205,6 +208,7 @@ export function createApp(options?: AppOptions): Express {
     const buildTags = body.build_tags !== undefined
       ? parseReleaseTagOptions(body.build_tags, 'build_tags')
       : [...DEFAULT_BUILD_TAGS];
+    const timeZone = body.time_zone !== undefined ? parseTimeZoneSetting(body.time_zone) : config.timeZone;
 
     const requestOrigin = req.headers.origin;
     let allowedOrigins: string[];
@@ -234,6 +238,7 @@ export function createApp(options?: AppOptions): Express {
       allowed_origins: allowedOrigins,
       environments,
       build_tags: buildTags,
+      time_zone: timeZone,
     });
     res.cookie(cookieName, await signSession(config, store), authCookieOptions(initialized.session_ttl_seconds));
     res.status(201).json({ initialized: true, username, returnTo: '/apps' });
@@ -344,6 +349,8 @@ export function createApp(options?: AppOptions): Express {
 
   app.get('/settings', requireAdmin(), (_req, res) => {
     const settings = store.system();
+    const serverTimeZone = getSystemTimeZone();
+    const effectiveTimeZone = resolveTimeZone(settings.time_zone);
     res.render('system-settings', {
       title: t('title.systemSettings'),
       settings,
@@ -353,6 +360,10 @@ export function createApp(options?: AppOptions): Express {
       sessionTtlDays: Math.max(1, Math.round(settings.session_ttl_seconds / 86400)),
       envAllowedOrigins: config.envAllowedOrigins,
       logoIsWide: brandLogoBase.isWide,
+      serverTimeZone,
+      effectiveTimeZone,
+      timeZonePreview: formatDateTime(new Date().toISOString(), config.locale, effectiveTimeZone),
+      timeZoneOptions: getTimeZoneOptions(settings.time_zone),
     });
   });
 
@@ -368,6 +379,7 @@ export function createApp(options?: AppOptions): Express {
       'environments', 'build_tags',
       'max_package_mb', 'max_package_bytes',
       'session_ttl_days', 'session_ttl_seconds',
+      'time_zone',
     ];
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(key => !allowedKeys.includes(key))) {
       throw httpError(400, 'INVALID_INPUT', 'error.disallowedFields');
@@ -408,6 +420,9 @@ export function createApp(options?: AppOptions): Express {
       patch.session_ttl_seconds = parseIntRange(body.session_ttl_seconds, 60, MAX_SESSION_TTL_DAYS * 86400, 'INVALID_SESSION_TTL', 'error.invalidSessionTtl');
     } else if ('session_ttl_days' in body) {
       patch.session_ttl_seconds = parseIntRange(body.session_ttl_days, 1, MAX_SESSION_TTL_DAYS, 'INVALID_SESSION_TTL_DAYS', 'error.invalidSessionTtlDays') * 86400;
+    }
+    if ('time_zone' in body) {
+      patch.time_zone = parseTimeZoneSetting(body.time_zone);
     }
     const updated = store.updateSystemSettings(patch);
     res.json({ settings: sanitizeSystemSettings(updated) });

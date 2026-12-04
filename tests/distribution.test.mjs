@@ -530,7 +530,7 @@ test('known v1 schema upgrade preserves old app/release identifiers and refuses 
         assert.equal(updated.initialized, false);
         assert.equal(updated.hasExistingData, true);
         updated.initialize('admin', await hashPassword(adminPassword));
-        assert.equal(updated.db.pragma('user_version', { simple: true }), 4);
+        assert.equal(updated.db.pragma('user_version', { simple: true }), 5);
         assert.equal(updated.app('app-1').ios_bundle_id, 'com.example.old');
         assert.equal(updated.app('app-1').description, 'keep description');
         assert.equal(updated.release('old-release').original_filename, 'old.ipa');

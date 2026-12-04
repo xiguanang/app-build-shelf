@@ -23,6 +23,7 @@ export interface SystemSettingsRecord {
   build_tags: string[];
   max_package_bytes: number;
   session_ttl_seconds: number;
+  time_zone: string | null;
   initialized_at: string;
   updated_at: string;
 }
@@ -41,6 +42,7 @@ interface RawSystemSettingsRow {
   build_tags: string;
   max_package_bytes: number;
   session_ttl_seconds: number;
+  time_zone: string | null;
   initialized_at: string;
   updated_at: string;
 }
@@ -56,6 +58,7 @@ export interface SystemSettingsInitOptions {
   build_tags?: string[];
   max_package_bytes?: number;
   session_ttl_seconds?: number;
+  time_zone?: string | null;
 }
 
 export interface SystemSettingsUpdatePatch {
@@ -68,6 +71,7 @@ export interface SystemSettingsUpdatePatch {
   build_tags?: string[];
   max_package_bytes?: number;
   session_ttl_seconds?: number;
+  time_zone?: string | null;
 }
 
 export interface AppRecord {
@@ -189,7 +193,7 @@ export class Store {
         this._db = db;
         return;
       }
-      if (![1, 2, 3, 4].includes(version)) {
+      if (![1, 2, 3, 4, 5].includes(version)) {
         throw new Error('Unsupported database schema');
       }
       if (version === 1) {
@@ -205,11 +209,14 @@ export class Store {
       if (version === 3) {
         this.upgradeV3ToV4(db, migrationSeed);
       }
-      // Schema v4：校验结构并加载系统初始化配置。
-      db.prepare('SELECT id, admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, initialized_at, updated_at FROM system_settings LIMIT 0').all();
+      if (version === 3 || version === 4) {
+        this.upgradeV4ToV5(db, migrationSeed);
+      }
+      // Schema v5：校验结构并加载系统初始化配置。
+      db.prepare('SELECT id, admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, time_zone, initialized_at, updated_at FROM system_settings LIMIT 0').all();
       db.prepare('SELECT id, name, description, created_at, ios_bundle_id, icon_mime, icon_updated_at, install_auth_type, install_password_enc, install_question, install_answer_enc, show_history, install_auth_updated_at FROM apps LIMIT 0').all();
       db.prepare('SELECT id, app_id, platform, environment, build_tag, display_version, build_version, bundle_id, release_notes, original_filename, size_bytes, published_at FROM releases LIMIT 0').all();
-      const row = db.prepare('SELECT admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, initialized_at, updated_at FROM system_settings WHERE id = 1').get() as RawSystemSettingsRow | undefined;
+      const row = db.prepare('SELECT admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, time_zone, initialized_at, updated_at FROM system_settings WHERE id = 1').get() as RawSystemSettingsRow | undefined;
       this._db = db;
       this._system = row ? this.mapSystem(row) : null;
     } catch (error) {
@@ -237,6 +244,7 @@ export class Store {
       build_tags: buildTags.length ? buildTags : [...DEFAULT_BUILD_TAGS],
       max_package_bytes: row.max_package_bytes,
       session_ttl_seconds: row.session_ttl_seconds,
+      time_zone: row.time_zone ?? null,
       initialized_at: row.initialized_at,
       updated_at: row.updated_at,
     };
@@ -309,6 +317,20 @@ export class Store {
     })();
   }
 
+  private upgradeV4ToV5(db: Database.Database, seed: LegacySettingsSeed) {
+    db.transaction(() => {
+      db.prepare('SELECT id, admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, initialized_at, updated_at FROM system_settings LIMIT 0').all();
+      db.exec('ALTER TABLE system_settings ADD COLUMN time_zone TEXT;');
+      if (seed.timeZone) {
+        const existing = db.prepare('SELECT id FROM system_settings WHERE id = 1').get();
+        if (existing) {
+          db.prepare('UPDATE system_settings SET time_zone = ? WHERE id = 1').run(seed.timeZone);
+        }
+      }
+      db.exec('PRAGMA user_version = 5;');
+    })();
+  }
+
   get initialized(): boolean {
     return this._system !== null;
   }
@@ -355,6 +377,7 @@ export class Store {
     const buildTags = opts.build_tags?.length ? [...opts.build_tags] : [...DEFAULT_BUILD_TAGS];
     const maxPackageBytes = opts.max_package_bytes ?? DEFAULT_MAX_PACKAGE_BYTES;
     const sessionTtlSeconds = opts.session_ttl_seconds ?? DEFAULT_SESSION_TTL_SECONDS;
+    const timeZone = opts.time_zone ?? null;
     const version = Number(this._db.pragma('user_version', { simple: true }));
     this._db.transaction(() => {
       if (version === 0) {
@@ -374,6 +397,7 @@ export class Store {
             build_tags TEXT NOT NULL DEFAULT 'preview,development,adhoc' CHECK(length(trim(build_tags)) > 0),
             max_package_bytes INTEGER NOT NULL DEFAULT ${DEFAULT_MAX_PACKAGE_BYTES} CHECK(max_package_bytes > 0),
             session_ttl_seconds INTEGER NOT NULL DEFAULT ${DEFAULT_SESSION_TTL_SECONDS} CHECK(session_ttl_seconds > 0),
+            time_zone TEXT,
             initialized_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
           );
@@ -408,7 +432,7 @@ export class Store {
             CHECK(platform != 'ios' OR (length(trim(build_version)) > 0 AND length(trim(bundle_id)) > 0 AND build_version IS NOT NULL AND bundle_id IS NOT NULL))
           );
           CREATE INDEX releases_app_time ON releases(app_id, published_at DESC, id DESC);
-          PRAGMA user_version = 4;
+          PRAGMA user_version = 5;
         `);
       } else if (version === 2) {
         // 兼容既有 v2 数据库：保留全部应用、发版及包目录，平滑补齐系统表与应用安装控制字段。
@@ -428,6 +452,7 @@ export class Store {
             build_tags TEXT NOT NULL DEFAULT 'preview,development,adhoc' CHECK(length(trim(build_tags)) > 0),
             max_package_bytes INTEGER NOT NULL DEFAULT ${DEFAULT_MAX_PACKAGE_BYTES} CHECK(max_package_bytes > 0),
             session_ttl_seconds INTEGER NOT NULL DEFAULT ${DEFAULT_SESSION_TTL_SECONDS} CHECK(session_ttl_seconds > 0),
+            time_zone TEXT,
             initialized_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
           );
@@ -440,9 +465,9 @@ export class Store {
           ALTER TABLE apps ADD COLUMN show_history INTEGER NOT NULL DEFAULT 0;
           ALTER TABLE apps ADD COLUMN install_auth_updated_at TEXT NOT NULL DEFAULT '';
           UPDATE apps SET install_auth_updated_at = created_at WHERE install_auth_updated_at = '';
-          PRAGMA user_version = 4;
+          PRAGMA user_version = 5;
         `);
-      } else if (version !== 4) {
+      } else if (version !== 5) {
         throw new Error('Unsupported database schema');
       }
       this._db!.prepare(`
@@ -450,8 +475,8 @@ export class Store {
           id, admin_username, admin_password_hash, secret, session_version,
           site_name, site_footer, site_logo_show_name, public_base_url,
           allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds,
-          initialized_at, updated_at
-        ) VALUES (1, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          time_zone, initialized_at, updated_at
+        ) VALUES (1, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         username,
         passwordHash,
@@ -465,6 +490,7 @@ export class Store {
         buildTags.join(','),
         maxPackageBytes,
         sessionTtlSeconds,
+        timeZone,
         now,
         now,
       );
@@ -484,6 +510,7 @@ export class Store {
       build_tags: [...buildTags],
       max_package_bytes: maxPackageBytes,
       session_ttl_seconds: sessionTtlSeconds,
+      time_zone: timeZone,
       initialized_at: now,
       updated_at: now,
     };
@@ -509,6 +536,7 @@ export class Store {
       build_tags: 'build_tags' in patch && patch.build_tags ? [...patch.build_tags] : current.build_tags,
       max_package_bytes: 'max_package_bytes' in patch && patch.max_package_bytes !== undefined ? patch.max_package_bytes : current.max_package_bytes,
       session_ttl_seconds: 'session_ttl_seconds' in patch && patch.session_ttl_seconds !== undefined ? patch.session_ttl_seconds : current.session_ttl_seconds,
+      time_zone: 'time_zone' in patch ? (patch.time_zone ?? null) : current.time_zone,
       updated_at: new Date().toISOString(),
     };
     this.db.prepare(`
@@ -522,6 +550,7 @@ export class Store {
         build_tags = ?,
         max_package_bytes = ?,
         session_ttl_seconds = ?,
+        time_zone = ?,
         updated_at = ?
       WHERE id = 1
     `).run(
@@ -534,6 +563,7 @@ export class Store {
       next.build_tags.join(','),
       next.max_package_bytes,
       next.session_ttl_seconds,
+      next.time_zone,
       next.updated_at,
     );
     this._system = next;

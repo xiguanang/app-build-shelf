@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import type { Request } from 'express';
 import { httpError } from './errors.ts';
-import { parseLocale, parseTimeZone } from './i18n.ts';
+import { isValidTimeZone, parseLocale, parseTimeZone } from './i18n.ts';
 import type { Locale, MessageKey } from './i18n.ts';
 import type { Store } from './db.ts';
 
@@ -28,12 +28,14 @@ export interface LegacySettingsSeed {
   allowedOrigins?: string[];
   maxPackageBytes?: number;
   sessionTtlSeconds?: number;
+  timeZone?: string | null;
 }
 
 export interface Config {
   production: boolean;
   locale: Locale;
-  timeZone: string;
+  /** 可选环境变量默认时区：null 表示跟随服务器时区；系统初始化后以数据库 system_settings.time_zone 为唯一配置源。 */
+  timeZone: string | null;
   secret: Buffer | null;
   passwordResetEnabled: boolean;
   passwordResetSecret: string | null;
@@ -150,6 +152,22 @@ export function parseSiteText(raw: unknown, maxLength: number, errorCode: string
   if (!trimmed) return null;
   if (trimmed.length > maxLength || /[\r\n\x00-\x1f\x7f]/.test(trimmed)) {
     throw httpError(400, errorCode, errorKey);
+  }
+  return trimmed;
+}
+
+/**
+ * 解析并校验后台「系统设置」或初始化提交的时区值；留空或 auto 返回 null（跟随服务器时区）。
+ */
+export function parseTimeZoneSetting(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'string') {
+    throw httpError(400, 'INVALID_TIME_ZONE', 'error.invalidTimeZone');
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'auto') return null;
+  if (!isValidTimeZone(trimmed)) {
+    throw httpError(400, 'INVALID_TIME_ZONE', 'error.invalidTimeZone');
   }
   return trimmed;
 }
@@ -309,6 +327,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (legacyMaxBytes !== undefined) legacySeed.maxPackageBytes = legacyMaxBytes;
   const legacySessionTtl = parseOptionalPositiveInt(env.SESSION_TTL_SECONDS);
   if (legacySessionTtl !== undefined) legacySeed.sessionTtlSeconds = legacySessionTtl;
+  if (timeZone !== null) legacySeed.timeZone = timeZone;
 
   return {
     production,

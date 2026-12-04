@@ -47,7 +47,7 @@ test('source and compiled startup share project data by default regardless of wo
         }
         assert.equal(store.initialized, true);
         assert.equal(store.apps()[0].name, 'preserved application');
-        assert.equal(store.db.pragma('user_version', { simple: true }), 4);
+        assert.equal(store.db.pragma('user_version', { simple: true }), 5);
       } finally { store.close(); }
     `;
     const result = spawnSync(process.execPath, ['--input-type=module', '--eval', code], {

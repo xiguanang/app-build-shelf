@@ -112,7 +112,7 @@ docker compose --env-file /srv/app-build-shelf/app.env up -d
 
 ## 环境变量配置
 
-`npm run dev` 与 `npm start` 读取当前工作目录的 `.env`，同名进程环境变量优先。修改底层环境变量后需重启服务生效；站点名称、页脚文案、Logo 站点名显示、对外站点地址、管理来源白名单、发版环境与构建标签、单包上传上限（MiB）及登录会话有效期（天）均持久化于数据库，在 `/setup` 或后台「系统设置」（`/settings`）中修改后即时生效。
+`npm run dev` 与 `npm start` 读取当前工作目录的 `.env`，同名进程环境变量优先。修改底层环境变量后需重启服务生效；站点名称、页脚文案、Logo 站点名显示、对外站点地址、管理来源白名单、发版环境与构建标签、单包上传上限（MiB）、登录会话有效期（天）及页面时间展示时区均持久化于数据库，在 `/setup` 或后台「系统设置」（`/settings`）中修改后即时生效。
 
 | 变量 | 说明与默认值 |
 | --- | --- |
@@ -120,7 +120,7 @@ docker compose --env-file /srv/app-build-shelf/app.env up -d
 | `PASSWORD_RESET_ENABLED` | 选填布尔值，默认 `false`。仅忘记管理员密码时临时设为 `true`。 |
 | `PASSWORD_RESET_SECRET` | 当 `PASSWORD_RESET_ENABLED=true` 时必填，至少 16 个字符。 |
 | `APP_LOCALE` | 选填，系统显示语言：`zh-CN`（默认）或 `en`（兼容 `zh`、`en-US` 等简写），不支持的值在启动时直接报错。 |
-| `TIME_ZONE` | 选填，页面时间展示的 IANA 时区名称，默认 `Asia/Shanghai`（如 `UTC`、`America/New_York`）。 |
+| `TIME_ZONE` | 选填，首次初始化或旧库迁移时作为默认展示时区种子（合法 IANA 时区名称，如 `Asia/Shanghai`、`UTC`）；留空时默认跟随服务器自身时区，初始化后在后台「系统设置」管理。 |
 | `DATA_DIR` | 选填绝对路径；默认项目根目录下的 `data/`（Docker 容器内固定为 `/data`）。 |
 | `NODE_ENV` | 本地设为 `development`，生产设为 `production`。 |
 | `HOST`、`PORT` | 默认 `127.0.0.1`、`3000`。 |
