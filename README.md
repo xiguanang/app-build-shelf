@@ -120,7 +120,7 @@ By default, `compose.yaml` binds `127.0.0.1:3000` for a reverse proxy running on
 | `PASSWORD_RESET_ENABLED` | Optional boolean, default `false`. Set to `true` only during emergency admin password recovery. |
 | `PASSWORD_RESET_SECRET` | Required when `PASSWORD_RESET_ENABLED=true`, at least 16 characters. |
 | `APP_LOCALE` | Optional display language: `zh-CN` (default) or `en` (accepts aliases such as `zh`, `en-US`). Invalid values fail fast on startup. |
-| `TIME_ZONE` | Optional IANA time zone seed for initial `/setup` or v4->v5 migration (e.g. `UTC`, `Asia/Shanghai`). Leave empty to follow the server's own time zone; once initialized, manage it in **System Settings**. |
+| `TIME_ZONE` | Optional IANA time zone seed for initial `/setup` or legacy migration (e.g. `UTC`, `Asia/Shanghai`). Leave empty to follow the server's own time zone; once initialized, manage it in **System Settings**. |
 | `DATA_DIR` | Optional absolute path. Defaults to `data/` under the project root (`/data` inside Docker). |
 | `NODE_ENV` | `development` locally, `production` for production. |
 | `HOST`, `PORT` | Defaults: `127.0.0.1`, `3000`. |

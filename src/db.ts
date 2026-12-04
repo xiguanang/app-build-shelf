@@ -193,7 +193,7 @@ export class Store {
         this._db = db;
         return;
       }
-      if (![1, 2, 3, 4, 5].includes(version)) {
+      if (![1, 2, 3, 4].includes(version)) {
         throw new Error('Unsupported database schema');
       }
       if (version === 1) {
@@ -209,10 +209,7 @@ export class Store {
       if (version === 3) {
         this.upgradeV3ToV4(db, migrationSeed);
       }
-      if (version === 3 || version === 4) {
-        this.upgradeV4ToV5(db, migrationSeed);
-      }
-      // Schema v5：校验结构并加载系统初始化配置。
+      // Schema v4：校验结构并加载系统初始化配置。
       db.prepare('SELECT id, admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, time_zone, initialized_at, updated_at FROM system_settings LIMIT 0').all();
       db.prepare('SELECT id, name, description, created_at, ios_bundle_id, icon_mime, icon_updated_at, install_auth_type, install_password_enc, install_question, install_answer_enc, show_history, install_auth_updated_at FROM apps LIMIT 0').all();
       db.prepare('SELECT id, app_id, platform, environment, build_tag, display_version, build_version, bundle_id, release_notes, original_filename, size_bytes, published_at FROM releases LIMIT 0').all();
@@ -285,6 +282,7 @@ export class Store {
         ALTER TABLE system_settings ADD COLUMN build_tags TEXT NOT NULL DEFAULT 'preview,development,adhoc';
         ALTER TABLE system_settings ADD COLUMN max_package_bytes INTEGER NOT NULL DEFAULT ${DEFAULT_MAX_PACKAGE_BYTES} CHECK(max_package_bytes > 0);
         ALTER TABLE system_settings ADD COLUMN session_ttl_seconds INTEGER NOT NULL DEFAULT ${DEFAULT_SESSION_TTL_SECONDS} CHECK(session_ttl_seconds > 0);
+        ALTER TABLE system_settings ADD COLUMN time_zone TEXT;
         ALTER TABLE apps ADD COLUMN icon_mime TEXT CHECK(icon_mime IS NULL OR icon_mime IN ('image/png','image/webp','image/jpeg'));
         ALTER TABLE apps ADD COLUMN icon_updated_at TEXT;
       `);
@@ -301,7 +299,8 @@ export class Store {
             public_base_url = ?,
             allowed_origins = ?,
             max_package_bytes = ?,
-            session_ttl_seconds = ?
+            session_ttl_seconds = ?,
+            time_zone = ?
           WHERE id = 1
         `).run(
           seed.siteName ?? null,
@@ -311,23 +310,10 @@ export class Store {
           (seed.allowedOrigins ?? []).join(','),
           seed.maxPackageBytes ?? DEFAULT_MAX_PACKAGE_BYTES,
           seed.sessionTtlSeconds ?? DEFAULT_SESSION_TTL_SECONDS,
+          seed.timeZone ?? null,
         );
       }
       db.exec('PRAGMA user_version = 4;');
-    })();
-  }
-
-  private upgradeV4ToV5(db: Database.Database, seed: LegacySettingsSeed) {
-    db.transaction(() => {
-      db.prepare('SELECT id, admin_username, admin_password_hash, secret, session_version, site_name, site_footer, site_logo_show_name, public_base_url, allowed_origins, environments, build_tags, max_package_bytes, session_ttl_seconds, initialized_at, updated_at FROM system_settings LIMIT 0').all();
-      db.exec('ALTER TABLE system_settings ADD COLUMN time_zone TEXT;');
-      if (seed.timeZone) {
-        const existing = db.prepare('SELECT id FROM system_settings WHERE id = 1').get();
-        if (existing) {
-          db.prepare('UPDATE system_settings SET time_zone = ? WHERE id = 1').run(seed.timeZone);
-        }
-      }
-      db.exec('PRAGMA user_version = 5;');
     })();
   }
 
@@ -432,7 +418,7 @@ export class Store {
             CHECK(platform != 'ios' OR (length(trim(build_version)) > 0 AND length(trim(bundle_id)) > 0 AND build_version IS NOT NULL AND bundle_id IS NOT NULL))
           );
           CREATE INDEX releases_app_time ON releases(app_id, published_at DESC, id DESC);
-          PRAGMA user_version = 5;
+          PRAGMA user_version = 4;
         `);
       } else if (version === 2) {
         // 兼容既有 v2 数据库：保留全部应用、发版及包目录，平滑补齐系统表与应用安装控制字段。
@@ -465,9 +451,9 @@ export class Store {
           ALTER TABLE apps ADD COLUMN show_history INTEGER NOT NULL DEFAULT 0;
           ALTER TABLE apps ADD COLUMN install_auth_updated_at TEXT NOT NULL DEFAULT '';
           UPDATE apps SET install_auth_updated_at = created_at WHERE install_auth_updated_at = '';
-          PRAGMA user_version = 5;
+          PRAGMA user_version = 4;
         `);
-      } else if (version !== 5) {
+      } else if (version !== 4) {
         throw new Error('Unsupported database schema');
       }
       this._db!.prepare(`

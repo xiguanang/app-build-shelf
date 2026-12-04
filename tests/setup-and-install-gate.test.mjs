@@ -113,7 +113,7 @@ test('zero-secret fresh startup stays uninitialized until /setup completes and p
   });
   assert.equal(init.status, 201);
   assert.equal(s.store.initialized, true);
-  assert.equal(s.store.db.pragma('user_version', { simple: true }), 5);
+  assert.equal(s.store.db.pragma('user_version', { simple: true }), 4);
   assert.equal(s.store.system().site_name, '大王分发站');
   assert.equal(s.store.system().site_footer, '内部测试专用 · 禁止外传');
   assert.equal(s.store.system().public_base_url, 'https://apps.example.com');
@@ -163,7 +163,7 @@ test('existing schema v2 database prompts /setup and upgrades cleanly to v3 pres
 
   const init = await s.req('/api/setup', { method: 'POST', body: { username: 'migrator', password: 'strong-password-1', confirmPassword: 'strong-password-1' } });
   assert.equal(init.status, 201);
-  assert.equal(s.store.db.pragma('user_version', { simple: true }), 5);
+  assert.equal(s.store.db.pragma('user_version', { simple: true }), 4);
   const migratedApp = s.store.appAdmin('app-v2');
   assert.equal(migratedApp.name, '老版本应用');
   assert.equal(migratedApp.install_auth_type, 'public');
@@ -408,10 +408,11 @@ test('existing schema v3 database auto-migrates cleanly to v4 with legacy env ba
       ALLOWED_ORIGINS: 'https://legacy.example.com,http://localhost:3000',
       MAX_PACKAGE_BYTES: '104857600',
       SESSION_TTL_SECONDS: '259200',
+      TIME_ZONE: 'America/New_York',
     },
   });
   assert.equal(s.store.initialized, true);
-  assert.equal(s.store.db.pragma('user_version', { simple: true }), 5);
+  assert.equal(s.store.db.pragma('user_version', { simple: true }), 4);
   const sys = s.store.system();
   assert.equal(sys.admin_username, 'legacy-admin');
   assert.equal(sys.session_version, 2);
@@ -422,6 +423,7 @@ test('existing schema v3 database auto-migrates cleanly to v4 with legacy env ba
   assert.deepEqual(sys.allowed_origins, ['https://legacy.example.com', 'http://localhost:3000']);
   assert.equal(sys.max_package_bytes, 104857600);
   assert.equal(sys.session_ttl_seconds, 259200);
+  assert.equal(sys.time_zone, 'America/New_York');
   assert.equal(s.store.appAdmin('app-v3').name, '存量应用');
 
   const loginRes = await s.req('/api/auth/login', {
@@ -779,105 +781,6 @@ test('custom release environments and build tags work across /setup, /settings, 
   const migrated = (await migrateLegacyEdit.json()).release;
   assert.equal(migrated.environment, 'prod');
   assert.equal(migrated.build_tag, null);
-});
-
-test('existing schema v4 database auto-migrates cleanly to v5 with optional TIME_ZONE seed', async t => {
-  const createV4Db = async (dir) => {
-    const db = new Database(join(dir, 'app.sqlite'));
-    const now = new Date().toISOString();
-    const pwdHash = await hashPassword('v4-admin-pass-1');
-    db.exec(`
-      CREATE TABLE system_settings (
-        id INTEGER PRIMARY KEY CHECK(id = 1),
-        admin_username TEXT NOT NULL,
-        admin_password_hash TEXT NOT NULL,
-        secret TEXT NOT NULL,
-        session_version INTEGER NOT NULL DEFAULT 1,
-        site_name TEXT,
-        site_footer TEXT,
-        site_logo_show_name INTEGER,
-        public_base_url TEXT,
-        allowed_origins TEXT NOT NULL DEFAULT '',
-        environments TEXT NOT NULL DEFAULT 'qa,stage',
-        build_tags TEXT NOT NULL DEFAULT 'preview,development,adhoc',
-        max_package_bytes INTEGER NOT NULL DEFAULT 262144000,
-        session_ttl_seconds INTEGER NOT NULL DEFAULT 604800,
-        initialized_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-      CREATE TABLE apps (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        description TEXT,
-        created_at TEXT NOT NULL,
-        ios_bundle_id TEXT,
-        icon_mime TEXT,
-        icon_updated_at TEXT,
-        install_auth_type TEXT NOT NULL DEFAULT 'public',
-        install_password_enc TEXT,
-        install_question TEXT,
-        install_answer_enc TEXT,
-        show_history INTEGER NOT NULL DEFAULT 0,
-        install_auth_updated_at TEXT NOT NULL
-      );
-      CREATE TABLE releases (
-        id TEXT PRIMARY KEY,
-        app_id TEXT NOT NULL REFERENCES apps(id),
-        platform TEXT NOT NULL,
-        environment TEXT,
-        build_tag TEXT,
-        display_version TEXT,
-        build_version TEXT,
-        bundle_id TEXT,
-        release_notes TEXT,
-        original_filename TEXT NOT NULL,
-        size_bytes INTEGER NOT NULL,
-        published_at TEXT NOT NULL
-      );
-      PRAGMA user_version = 4;
-    `);
-    db.prepare('INSERT INTO system_settings VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(
-      'v4-admin',
-      pwdHash,
-      'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
-      1,
-      'V4 站点',
-      null,
-      null,
-      'https://v4.example.com',
-      'http://localhost:3000',
-      'qa,stage',
-      'preview,development,adhoc',
-      262144000,
-      604800,
-      now,
-      now,
-    );
-    db.prepare('INSERT INTO apps (id,name,description,created_at,ios_bundle_id,install_auth_type,show_history,install_auth_updated_at) VALUES (?,?,?,?,?,?,?,?)')
-      .run('app-v4', 'V4 应用', '保留数据', now, null, 'public', 0, now);
-    db.close();
-  };
-
-  const dirWithSeed = await tempDir(t);
-  await createV4Db(dirWithSeed);
-  const seeded = await bootService(t, {
-    dataDir: dirWithSeed,
-    initialized: false,
-    envOverrides: { TIME_ZONE: 'America/New_York' },
-  });
-  assert.equal(seeded.store.db.pragma('user_version', { simple: true }), 5);
-  assert.equal(seeded.store.system().time_zone, 'America/New_York');
-  assert.equal(seeded.store.system().site_name, 'V4 站点');
-  assert.equal(seeded.store.appAdmin('app-v4').name, 'V4 应用');
-
-  const dirAuto = await tempDir(t);
-  await createV4Db(dirAuto);
-  const auto = await bootService(t, {
-    dataDir: dirAuto,
-    initialized: false,
-  });
-  assert.equal(auto.store.db.pragma('user_version', { simple: true }), 5);
-  assert.equal(auto.store.system().time_zone, null);
 });
 
 test('system settings time_zone defaults to server time zone, validates IANA zones, updates rendered timestamps and resets to auto', async t => {
