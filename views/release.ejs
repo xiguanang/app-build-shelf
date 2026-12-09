@@ -1,8 +1,8 @@
 <%- include('header') %>
 <nav class="breadcrumb" aria-label="<%= t('common.breadcrumbAria') %>">
-  <a href="/apps"><%= t('common.appsNav') %></a>
+  <a href="<%= url('/apps') %>"><%= t('common.appsNav') %></a>
   <span class="breadcrumb-sep">/</span>
-  <a href="/apps/<%= application.id %>"><%= application.name %></a>
+  <a href="<%= url('/apps/' + application.id) %>"><%= application.name %></a>
   <span class="breadcrumb-sep">/</span>
   <span><%= t('title.releaseDetail') %></span>
 </nav>
@@ -18,8 +18,8 @@
     <p class="page-subtitle"><%= t('release.publishedSummary', { time: formatTime(release.published_at), build: release.build_version || t('common.unspecified'), size: formatSize(release.size_bytes) }) %></p>
   </div>
   <div class="page-actions">
-    <a class="btn btn-secondary" href="/apps/<%= application.id %>"><%= t('release.backToApp') %></a>
-    <a class="btn btn-secondary" href="/releases/<%= release.id %>/settings"><%= t('release.settingsButton') %></a>
+    <a class="btn btn-secondary" href="<%= url('/apps/' + application.id) %>"><%= t('release.backToApp') %></a>
+    <a class="btn btn-secondary" href="<%= url('/releases/' + release.id + '/settings') %>"><%= t('release.settingsButton') %></a>
   </div>
 </section>
 <div class="workspace">
@@ -72,7 +72,7 @@
     <% } else { %>
       <div class="qr-stage">
         <div class="qr-box">
-          <img class="qr" src="/releases/<%= release.id %>/qr" alt="<%= t('release.qrAlt') %>" width="184" height="184">
+          <img class="qr" src="<%= url('/releases/' + release.id + '/qr') %>" alt="<%= t('release.qrAlt') %>" width="184" height="184">
         </div>
         <p class="qr-caption"><%= t('release.qrCaption') %></p>
       </div>
@@ -89,7 +89,7 @@
         <div class="auth-share-box">
           <div class="auth-share-head">
             <span><%= t('release.passwordCredentialTitle') %></span>
-            <a class="inline-link" href="/apps/<%= application.id %>/settings"><%= t('common.edit') %></a>
+            <a class="inline-link" href="<%= url('/apps/' + application.id + '/settings') %>"><%= t('common.edit') %></a>
           </div>
           <div class="copy-row">
             <div class="password-wrap password-wrap--grow">
@@ -110,7 +110,7 @@
         <div class="auth-share-box">
           <div class="auth-share-head">
             <span><%= t('release.questionCredentialTitle') %></span>
-            <a class="inline-link" href="/apps/<%= application.id %>/settings"><%= t('common.edit') %></a>
+            <a class="inline-link" href="<%= url('/apps/' + application.id + '/settings') %>"><%= t('common.edit') %></a>
           </div>
           <div class="auth-share-kv"><strong><%= t('release.questionPrefix') %></strong><span><%= application.install_question %></span></div>
           <div class="copy-row">

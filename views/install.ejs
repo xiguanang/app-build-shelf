@@ -27,7 +27,7 @@
           </p>
         </div>
 
-        <form class="install-gate-form" data-json action="/api/s/<%= releaseId %>/verify" method="post">
+        <form class="install-gate-form" data-json action="<%= url('/api/s/' + releaseId + '/verify') %>" method="post">
           <% if (application.install_auth_type === 'password') { %>
             <label class="field">
               <span class="field-label"><%= t('install.passwordLabel') %></span>
@@ -133,7 +133,7 @@
               <h2 class="install-section-title"><%= t('install.qrTitle') %></h2>
               <div class="qr-stage">
                 <div class="qr-box">
-                  <img class="qr" src="/s/<%= release.id %>/qr" alt="<%= t('install.qrAlt') %>" width="168" height="168">
+                  <img class="qr" src="<%= url('/s/' + release.id + '/qr') %>" alt="<%= t('install.qrAlt') %>" width="168" height="168">
                 </div>
                 <p class="qr-caption"><%= t('install.qrCaption') %></p>
               </div>
@@ -150,7 +150,7 @@
           </div>
           <div class="install-history-list">
             <% historyReleases.forEach(item => { %>
-              <a class="install-history-item<%= item.id === release.id ? ' is-current' : '' %>" href="/s/<%= item.id %>">
+              <a class="install-history-item<%= item.id === release.id ? ' is-current' : '' %>" href="<%= url('/s/' + item.id) %>">
                 <div class="install-history-main">
                   <div class="install-history-head">
                     <strong><%= item.display_version || t('common.noVersion') %></strong>

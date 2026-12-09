@@ -1,6 +1,6 @@
 <%- include('header') %>
 <nav class="breadcrumb" aria-label="<%= t('common.breadcrumbAria') %>">
-  <a href="/apps"><%= t('common.appsNav') %></a>
+  <a href="<%= url('/apps') %>"><%= t('common.appsNav') %></a>
   <span class="breadcrumb-sep">/</span>
   <span><%= application.name %></span>
 </nav>
@@ -16,7 +16,7 @@
     <p class="page-subtitle"><%= application.description || t('app.defaultSubtitle') %></p>
   </div>
   <div class="page-actions">
-    <a class="btn btn-secondary" href="/apps/<%= application.id %>/settings"><%= t('app.settingsButton') %></a>
+    <a class="btn btn-secondary" href="<%= url('/apps/' + application.id + '/settings') %>"><%= t('app.settingsButton') %></a>
   </div>
 </section>
 <div class="workspace">
@@ -28,7 +28,7 @@
       </div>
     <% } %>
     <% releases.forEach(release => { %>
-      <a class="release-card" href="/releases/<%= release.id %>">
+      <a class="release-card" href="<%= url('/releases/' + release.id) %>">
         <div class="release-top">
           <div class="release-title">
             <h2><%= release.display_version || t('common.noVersion') %></h2>
@@ -75,7 +75,7 @@
       <div><%= t('app.iosBundleId') %><strong><%= application.ios_bundle_id || t('common.notConfigured') %></strong></div>
       <div><%= t('app.installMode') %><strong><%= authTypeLabel(application.install_auth_type) %></strong></div>
     </div>
-    <form data-ios-bundle-id="<%= application.ios_bundle_id || '' %>" id="upload" action="/api/apps/<%= application.id %>/releases" method="post" enctype="multipart/form-data">
+    <form data-ios-bundle-id="<%= application.ios_bundle_id || '' %>" id="upload" action="<%= url('/api/apps/' + application.id + '/releases') %>" method="post" enctype="multipart/form-data">
       <label class="file-dropzone">
         <span class="file-dropzone-title"><%= t('app.choosePackage') %></span>
         <input type="file" name="package" accept=".apk,.ipa" required>

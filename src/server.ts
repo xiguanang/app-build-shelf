@@ -21,7 +21,9 @@ import {
   parseSiteLogoShowName,
   parseSiteText,
   parseTimeZoneSetting,
-  publicOrigin,
+  publicBaseUrl,
+  stripBasePath,
+  withBasePath,
 } from './config.ts';
 import type { AppRecord, Store, SystemSettingsRecord, SystemSettingsUpdatePatch } from './db.ts';
 import { MAX_APP_ICON_BYTES, Storage } from './storage.ts';
@@ -73,9 +75,14 @@ export function createApp(options?: AppOptions): Express {
   app.locals.locale = DEFAULT_LOCALE;
   app.locals.t = createTranslator(DEFAULT_LOCALE);
   app.locals.clientI18n = clientMessages(DEFAULT_LOCALE);
+  app.locals.basePath = '';
+  app.locals.url = (path: string) => path;
   if (!options) return app;
 
   const { config, store } = options;
+  const basePath = config.basePath;
+  const url = (path: string) => withBasePath(path, basePath);
+  const adminOnly = requireAdmin(basePath);
   const t = createTranslator(config.locale);
   const publicDir = options.publicDir ?? resourcePaths.public;
   const brandLogoBase = detectBrandLogoFiles(publicDir);
@@ -90,7 +97,7 @@ export function createApp(options?: AppOptions): Express {
     httpOnly: true,
     secure: config.production,
     sameSite: 'lax' as const,
-    path: '/',
+    path: basePath || '/',
     ...(maxAgeSeconds !== undefined ? { maxAge: maxAgeSeconds * 1000 } : {}),
   });
 
@@ -131,18 +138,25 @@ export function createApp(options?: AppOptions): Express {
       'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     });
     const sys = store.initialized ? store.system() : null;
+    res.locals.basePath = basePath;
+    res.locals.url = url;
     res.locals.admin = null;
-    res.locals.currentNav = req.path === '/settings' ? 'settings' : 'apps';
+    res.locals.currentNav = stripBasePath(req.path, basePath) === '/settings' ? 'settings' : 'apps';
     res.locals.siteName = sys?.site_name || t('site.defaultName');
     res.locals.siteFooter = sys?.site_footer || t('site.defaultFooter');
-    res.locals.brandLogo = resolveBrandLogo(brandLogoBase, sys?.site_logo_show_name ?? null);
+    const resolvedLogo = resolveBrandLogo(brandLogoBase, sys?.site_logo_show_name ?? null);
+    res.locals.brandLogo = {
+      ...resolvedLogo,
+      src: url(resolvedLogo.src),
+      loginSrc: url(resolvedLogo.loginSrc),
+    };
     res.locals.environments = sys ? sys.environments : [...DEFAULT_ENVIRONMENTS];
     res.locals.buildTags = sys ? sys.build_tags : [...DEFAULT_BUILD_TAGS];
     res.locals.maxAppIconBytes = MAX_APP_ICON_BYTES;
     res.locals.appIconUrl = (application: Pick<AppRecord, 'id' | 'icon_mime' | 'icon_updated_at'>, releaseId?: string | null) => {
       if (!application.icon_mime) return null;
       const version = application.icon_updated_at ? `?v=${encodeURIComponent(application.icon_updated_at)}` : '';
-      return releaseId ? `/s/${releaseId}/icon${version}` : `/apps/${application.id}/icon${version}`;
+      return url(releaseId ? `/s/${releaseId}/icon${version}` : `/apps/${application.id}/icon${version}`);
     };
     res.locals.avatarTone = (id: string) => {
       let hash = 0;
@@ -162,7 +176,6 @@ export function createApp(options?: AppOptions): Express {
     next();
   });
 
-  app.use('/assets', express.static(publicDir, { dotfiles: 'deny', etag: false, index: false }));
   app.use(sameOrigin(config, store));
   app.use(express.json({ limit: '64kb' }));
 
@@ -176,8 +189,11 @@ export function createApp(options?: AppOptions): Express {
     res.json({ ready: true, initialized: store.initialized });
   });
 
+  const router = express.Router();
+  router.use('/assets', express.static(publicDir, { dotfiles: 'deny', etag: false, index: false }));
+
   // 首次安装向导：仅在未初始化时可用，完成后永久关闭。
-  app.get('/setup', (_req, res) => {
+  router.get('/setup', (_req, res) => {
     if (store.initialized) throw httpError(404, 'NOT_FOUND', 'error.notFound');
     res.render('setup', {
       title: t('title.setup'),
@@ -190,7 +206,7 @@ export function createApp(options?: AppOptions): Express {
     });
   });
 
-  app.post('/api/setup', async (req, res) => {
+  router.post('/api/setup', async (req, res) => {
     if (store.initialized) throw httpError(404, 'ALREADY_INITIALIZED', 'error.alreadyInitialized');
     const body = req.body ?? {};
     const username = validateAdminUsername(body.username);
@@ -241,12 +257,12 @@ export function createApp(options?: AppOptions): Express {
       time_zone: timeZone,
     });
     res.cookie(cookieName, await signSession(config, store), authCookieOptions(initialized.session_ttl_seconds));
-    res.status(201).json({ initialized: true, username, returnTo: '/apps' });
+    res.status(201).json({ initialized: true, username, returnTo: url('/apps') });
   });
 
   // 拦截所有未初始化期间的业务、认证与对外安装请求。
-  app.use(requireInitialized(store));
-  app.use(authenticate(config, store));
+  router.use(requireInitialized(store, basePath));
+  router.use(authenticate(config, store));
 
   const loginLimiter = rateLimit({
     windowMs: 900000,
@@ -285,7 +301,7 @@ export function createApp(options?: AppOptions): Express {
   });
 
   // 受控管理员密码重置：默认关闭（返回 404），仅在 .env 显式开启后两步验证放行。
-  app.get('/reset-password', async (req, res) => {
+  router.get('/reset-password', async (req, res) => {
     if (!config.passwordResetEnabled) throw httpError(404, 'NOT_FOUND', 'error.notFound');
     const verified = await hasValidResetTicket(req, config, store);
     res.render('reset-password', {
@@ -295,16 +311,16 @@ export function createApp(options?: AppOptions): Express {
     });
   });
 
-  app.post('/api/auth/reset-verify', resetLimiter, async (req, res) => {
+  router.post('/api/auth/reset-verify', resetLimiter, async (req, res) => {
     if (!config.passwordResetEnabled) throw httpError(404, 'NOT_FOUND', 'error.notFound');
     if (!verifyResetSecret(req.body?.secret, config)) {
       throw httpError(403, 'INVALID_RESET_SECRET', 'error.invalidResetSecret');
     }
     res.cookie(resetCookieName, await signResetTicket(config, store), authCookieOptions(RESET_TTL_SECONDS));
-    res.json({ verified: true, returnTo: '/reset-password' });
+    res.json({ verified: true, returnTo: url('/reset-password') });
   });
 
-  app.post('/api/auth/reset-password', resetLimiter, async (req, res) => {
+  router.post('/api/auth/reset-password', resetLimiter, async (req, res) => {
     if (!config.passwordResetEnabled) throw httpError(404, 'NOT_FOUND', 'error.notFound');
     if (!await hasValidResetTicket(req, config, store)) {
       throw httpError(403, 'RESET_TICKET_REQUIRED', 'error.resetTicketRequired');
@@ -317,23 +333,23 @@ export function createApp(options?: AppOptions): Express {
     store.resetAdminPassword(passwordHash);
     res.clearCookie(resetCookieName, authCookieOptions());
     res.clearCookie(cookieName, authCookieOptions());
-    res.json({ reset: true, returnTo: '/login?reset=1' });
+    res.json({ reset: true, returnTo: url('/login?reset=1') });
   });
 
-  app.post('/api/auth/login', loginLimiter, async (req, res) => {
+  router.post('/api/auth/login', loginLimiter, async (req, res) => {
     const valid = await verifyAdminCredentials(req.body?.username, req.body?.password, store);
     if (!valid) throw httpError(401, 'INVALID_CREDENTIALS', 'error.invalidCredentials');
     res.cookie(cookieName, await signSession(config, store), authCookieOptions(store.system().session_ttl_seconds));
-    res.json({ returnTo: safeReturnTo(req.body?.returnTo) });
+    res.json({ returnTo: url(safeReturnTo(req.body?.returnTo)) });
   });
 
-  app.post('/api/auth/logout', requireAdmin(), (_req, res) => {
+  router.post('/api/auth/logout', adminOnly, (_req, res) => {
     res.clearCookie(cookieName, authCookieOptions());
-    res.json({ returnTo: '/login' });
+    res.json({ returnTo: url('/login') });
   });
 
-  app.get('/login', (req, res) => {
-    if (res.locals.admin) return res.redirect('/apps');
+  router.get('/login', (req, res) => {
+    if (res.locals.admin) return res.redirect(url('/apps'));
     res.render('login', {
       title: t('title.login'),
       returnTo: safeReturnTo(req.query.returnTo),
@@ -342,12 +358,22 @@ export function createApp(options?: AppOptions): Express {
     });
   });
 
-  app.get('/', (_req, res) => res.redirect('/apps'));
+  router.get('/', (req, res, next) => {
+    // 当挂载在 BASE_PATH=/apps 下时，透传前缀的 GET /apps/ 与剥离前缀后的 GET /apps（原路径 /apps/apps）均会命中此根路由且 req.baseUrl === '/apps'；直接渲染列表以避免重定向死循环。
+    if (basePath === '/apps' && req.baseUrl === '/apps') {
+      adminOnly(req, res, err => {
+        if (err) return next(err);
+        res.render('apps', { title: t('title.apps'), apps: store.apps() });
+      });
+      return;
+    }
+    res.redirect(url('/apps'));
+  });
 
   // 后台管理页面与 API（全部仅管理员可访问）
-  app.get('/apps', requireAdmin(), (_req, res) => res.render('apps', { title: t('title.apps'), apps: store.apps() }));
+  router.get('/apps', adminOnly, (_req, res) => res.render('apps', { title: t('title.apps'), apps: store.apps() }));
 
-  app.get('/settings', requireAdmin(), (_req, res) => {
+  router.get('/settings', adminOnly, (_req, res) => {
     const settings = store.system();
     const serverTimeZone = getSystemTimeZone();
     const effectiveTimeZone = resolveTimeZone(settings.time_zone);
@@ -367,11 +393,11 @@ export function createApp(options?: AppOptions): Express {
     });
   });
 
-  app.get('/api/settings', requireAdmin(), (_req, res) => {
+  router.get('/api/settings', adminOnly, (_req, res) => {
     res.json({ settings: sanitizeSystemSettings(store.system()) });
   });
 
-  app.patch('/api/settings', requireAdmin(), (req, res) => {
+  router.patch('/api/settings', adminOnly, (req, res) => {
     const body = req.body;
     const allowedKeys = [
       'site_name', 'site_footer', 'site_logo_show_name',
@@ -428,7 +454,7 @@ export function createApp(options?: AppOptions): Express {
     res.json({ settings: sanitizeSystemSettings(updated) });
   });
 
-  app.post('/api/settings/credentials', requireAdmin(), credentialsLimiter, async (req, res) => {
+  router.post('/api/settings/credentials', adminOnly, credentialsLimiter, async (req, res) => {
     const body = req.body ?? {};
     const current = store.system();
     const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
@@ -452,27 +478,27 @@ export function createApp(options?: AppOptions): Express {
     }
     store.updateAdminCredentials(nextUsername, nextPasswordHash);
     res.clearCookie(cookieName, authCookieOptions());
-    res.json({ updated: true, username: nextUsername, returnTo: '/login?updated=1' });
+    res.json({ updated: true, username: nextUsername, returnTo: url('/login?updated=1') });
   });
 
-  app.get('/apps/:appId/settings', requireAdmin(), (req, res) => {
+  router.get('/apps/:appId/settings', adminOnly, (req, res) => {
     const application = store.appAdmin(String(req.params.appId));
     res.render('settings', { title: t('title.appSettings'), application, release: null, releases: store.releases(application.id) });
   });
 
-  app.get('/releases/:releaseId/settings', requireAdmin(), (req, res) => {
+  router.get('/releases/:releaseId/settings', adminOnly, (req, res) => {
     const release = store.release(String(req.params.releaseId));
     res.render('settings', { title: t('title.releaseSettings'), application: store.appAdmin(release.app_id), release });
   });
 
-  app.get('/apps/:appId', requireAdmin(), (req, res) => {
+  router.get('/apps/:appId', adminOnly, (req, res) => {
     const application = store.appAdmin(String(req.params.appId));
     res.render('app', { title: application.name, application, releases: store.releases(application.id), maxPackageBytes: store.system().max_package_bytes });
   });
 
-  app.get('/api/apps', requireAdmin(), (_req, res) => res.json({ apps: store.apps() }));
+  router.get('/api/apps', adminOnly, (_req, res) => res.json({ apps: store.apps() }));
 
-  app.post('/api/apps', requireAdmin(), (req, res) => {
+  router.post('/api/apps', adminOnly, (req, res) => {
     const body = req.body ?? {};
     const application = store.createApp(body.name, body.description, {
       ios_bundle_id: body.ios_bundle_id,
@@ -485,15 +511,15 @@ export function createApp(options?: AppOptions): Express {
     res.status(201).json({ app: application });
   });
 
-  app.patch('/api/apps/:appId', requireAdmin(), (req, res) => {
+  router.patch('/api/apps/:appId', adminOnly, (req, res) => {
     const id = String(req.params.appId);
     storage.assertEditable(id);
     res.json({ app: store.updateApp(id, req.body ?? {}) });
   });
 
-  app.delete('/api/apps/:appId', requireAdmin(), async (req, res) => {
+  router.delete('/api/apps/:appId', adminOnly, async (req, res) => {
     await storage.remove(String(req.params.appId));
-    res.json({ returnTo: '/apps' });
+    res.json({ returnTo: url('/apps') });
   });
 
   const sendAppIcon = async (res: express.Response, application: AppRecord, next: express.NextFunction) => {
@@ -515,54 +541,54 @@ export function createApp(options?: AppOptions): Express {
     }, error => { if (error) next(error); });
   };
 
-  app.get('/apps/:appId/icon', requireAdmin(), async (req, res, next) => {
+  router.get('/apps/:appId/icon', adminOnly, async (req, res, next) => {
     const application = store.app(String(req.params.appId));
     await sendAppIcon(res, application, next);
   });
 
-  app.put('/api/apps/:appId/icon', requireAdmin(), async (req, res) => {
+  router.put('/api/apps/:appId/icon', adminOnly, async (req, res) => {
     const appRecord = await storage.saveIcon(req, String(req.params.appId));
     res.json({ app: appRecord });
   });
 
-  app.delete('/api/apps/:appId/icon', requireAdmin(), async (req, res) => {
+  router.delete('/api/apps/:appId/icon', adminOnly, async (req, res) => {
     const appRecord = await storage.removeIcon(String(req.params.appId));
     res.json({ app: appRecord });
   });
 
-  app.get('/api/apps/:appId/releases', requireAdmin(), (req, res) => res.json({ releases: store.releases(String(req.params.appId)) }));
+  router.get('/api/apps/:appId/releases', adminOnly, (req, res) => res.json({ releases: store.releases(String(req.params.appId)) }));
 
-  app.post('/api/apps/:appId/releases', requireAdmin(), async (req, res) => {
-    const origin = publicOrigin(req, config, store);
+  router.post('/api/apps/:appId/releases', adminOnly, async (req, res) => {
+    const baseUrl = publicBaseUrl(req, config, store);
     const release = await storage.upload(req, String(req.params.appId));
     res.status(201).json({
       release,
-      detailUrl: `${origin}/releases/${release.id}`,
-      shareUrl: sharePageUrl(release, origin),
+      detailUrl: `${baseUrl}/releases/${release.id}`,
+      shareUrl: sharePageUrl(release, baseUrl),
     });
   });
 
-  app.get('/api/releases/:releaseId', requireAdmin(), async (req, res) => {
+  router.get('/api/releases/:releaseId', adminOnly, async (req, res) => {
     const release = store.release(String(req.params.releaseId));
     res.json({ release, available: await storage.available(release) });
   });
 
-  app.patch('/api/releases/:releaseId', requireAdmin(), (req, res) => {
+  router.patch('/api/releases/:releaseId', adminOnly, (req, res) => {
     const release = store.release(String(req.params.releaseId));
     storage.assertEditable(release.app_id);
     res.json({ release: store.updateRelease(release.id, req.body ?? {}) });
   });
 
-  app.delete('/api/releases/:releaseId', requireAdmin(), async (req, res) => {
+  router.delete('/api/releases/:releaseId', adminOnly, async (req, res) => {
     const release = store.release(String(req.params.releaseId));
     await storage.remove(release.app_id, release.id);
-    res.json({ returnTo: `/apps/${release.app_id}` });
+    res.json({ returnTo: url(`/apps/${release.app_id}`) });
   });
 
-  app.get('/releases/:releaseId', requireAdmin(), async (req, res) => {
+  router.get('/releases/:releaseId', adminOnly, async (req, res) => {
     const release = store.release(String(req.params.releaseId));
     const application = store.appAdmin(release.app_id);
-    const origin = publicOrigin(req, config, store);
+    const baseUrl = publicBaseUrl(req, config, store);
     const available = await storage.available(release);
     const adminToken = available ? await signDownloadToken(release, application, config, store) : null;
     res.render('release', {
@@ -570,22 +596,22 @@ export function createApp(options?: AppOptions): Express {
       release,
       application,
       available,
-      detailUrl: `${origin}/releases/${release.id}`,
-      shareUrl: sharePageUrl(release, origin),
-      directInstallUrl: adminToken ? signedInstallUrl(release, origin, adminToken) : null,
+      detailUrl: `${baseUrl}/releases/${release.id}`,
+      shareUrl: sharePageUrl(release, baseUrl),
+      directInstallUrl: adminToken ? signedInstallUrl(release, baseUrl, adminToken) : null,
     });
   });
 
   // 后台与分享二维码统一编码对外安装页 /s/:releaseId。
-  app.get('/releases/:releaseId/qr', requireAdmin(), async (req, res) => {
+  router.get('/releases/:releaseId/qr', adminOnly, async (req, res) => {
     const release = store.release(String(req.params.releaseId));
     if (!await storage.available(release)) throw httpError(404, 'FILE_UNAVAILABLE', 'error.fileUnavailable');
-    const target = sharePageUrl(release, publicOrigin(req, config, store));
+    const target = sharePageUrl(release, publicBaseUrl(req, config, store));
     res.type('svg').send(await QRCode.toString(target, { type: 'svg', margin: 2, width: 256 }));
   });
 
   // 对外版本安装页与访问门禁（免后台登录）
-  app.get('/s/:releaseId', async (req, res) => {
+  router.get('/s/:releaseId', async (req, res) => {
     const release = store.release(String(req.params.releaseId));
     const application = store.app(release.app_id);
     const unlocked = await isAppUnlocked(req, application, config, store);
@@ -604,7 +630,7 @@ export function createApp(options?: AppOptions): Express {
       });
       return;
     }
-    const origin = publicOrigin(req, config, store);
+    const baseUrl = publicBaseUrl(req, config, store);
     const available = await storage.available(release);
     const downloadToken = available ? await signDownloadToken(release, application, config, store) : null;
     const historyReleases = application.show_history ? store.releases(application.id) : [];
@@ -616,17 +642,17 @@ export function createApp(options?: AppOptions): Express {
       platform: release.platform,
       release,
       available,
-      installActionUrl: downloadToken ? signedInstallUrl(release, origin, downloadToken) : null,
-      shareUrl: sharePageUrl(release, origin),
+      installActionUrl: downloadToken ? signedInstallUrl(release, baseUrl, downloadToken) : null,
+      shareUrl: sharePageUrl(release, baseUrl),
       historyReleases,
     });
   });
 
-  app.post('/api/s/:releaseId/verify', installVerifyLimiter, async (req, res) => {
+  router.post('/api/s/:releaseId/verify', installVerifyLimiter, async (req, res) => {
     const release = store.release(String(req.params.releaseId));
     const application = store.app(release.app_id);
     if (application.install_auth_type === 'public') {
-      res.json({ unlocked: true, returnTo: `/s/${release.id}` });
+      res.json({ unlocked: true, returnTo: url(`/s/${release.id}`) });
       return;
     }
     const credential = req.body?.credential ?? (application.install_auth_type === 'password' ? req.body?.password : req.body?.answer);
@@ -635,28 +661,28 @@ export function createApp(options?: AppOptions): Express {
       throw httpError(401, 'INVALID_INSTALL_CREDENTIAL', key);
     }
     res.cookie(unlockCookieName, await signUnlockCookie(req, application, config, store), authCookieOptions(UNLOCK_TTL_SECONDS));
-    res.json({ unlocked: true, returnTo: `/s/${release.id}` });
+    res.json({ unlocked: true, returnTo: url(`/s/${release.id}`) });
   });
 
-  app.get('/s/:releaseId/icon', async (req, res, next) => {
+  router.get('/s/:releaseId/icon', async (req, res, next) => {
     const release = store.release(String(req.params.releaseId));
     const application = store.app(release.app_id);
     await sendAppIcon(res, application, next);
   });
 
-  app.get('/s/:releaseId/qr', async (req, res) => {
+  router.get('/s/:releaseId/qr', async (req, res) => {
     const release = store.release(String(req.params.releaseId));
     const application = store.app(release.app_id);
     if (!await isAppUnlocked(req, application, config, store)) {
       throw httpError(403, 'INSTALL_AUTH_REQUIRED', 'error.installAuthRequired');
     }
     if (!await storage.available(release)) throw httpError(404, 'FILE_UNAVAILABLE', 'error.fileUnavailable');
-    const target = sharePageUrl(release, publicOrigin(req, config, store));
+    const target = sharePageUrl(release, publicBaseUrl(req, config, store));
     res.type('svg').send(await QRCode.toString(target, { type: 'svg', margin: 2, width: 256 }));
   });
 
   // 统一收口下载端点：强制校验 15 分钟有效签名 token（公开安装亦须从安装页触发，兼容 iOS 无 Cookie 系统拉取）。
-  app.get('/install/:releaseId/manifest.plist', async (req, res) => {
+  router.get('/install/:releaseId/manifest.plist', async (req, res) => {
     const releaseId = String(req.params.releaseId);
     const token = typeof req.query.token === 'string' ? req.query.token : '';
     const verified = await verifyDownloadToken(token, releaseId, config, store);
@@ -666,11 +692,11 @@ export function createApp(options?: AppOptions): Express {
       throw httpError(403, 'DOWNLOAD_TOKEN_INVALID', 'error.downloadTokenRevoked');
     }
     if (!await storage.available(release)) throw httpError(404, 'FILE_UNAVAILABLE', 'error.fileUnavailable');
-    res.type('application/xml').send(manifestXml(release, application.name, publicOrigin(req, config, store), token));
+    res.type('application/xml').send(manifestXml(release, application.name, publicBaseUrl(req, config, store), token));
   });
 
   // Express GET 同时处理 HEAD；所有安装文件请求统一校验签名 Token、记录、平台与实际文件。
-  app.get(['/releases/:releaseId/download', '/releases/:releaseId/download/package.apk', '/install/:releaseId/package.ipa'], async (req, res, next) => {
+  router.get(['/releases/:releaseId/download', '/releases/:releaseId/download/package.apk', '/install/:releaseId/package.ipa'], async (req, res, next) => {
     const releaseId = String(req.params.releaseId);
     const token = typeof req.query.token === 'string' ? req.query.token : '';
     const verified = await verifyDownloadToken(token, releaseId, config, store);
@@ -699,6 +725,10 @@ export function createApp(options?: AppOptions): Express {
     }, error => { if (error) next(error); });
   });
 
+  // 支持带 BASE_PATH 前缀（反代透传前缀）及根路径（直接部署或反代剥离前缀）两种访问方式。
+  if (basePath) app.use(basePath, router);
+  app.use(router);
+
   app.use((_req, _res, next) => next(httpError(404, 'NOT_FOUND', 'error.notFound')));
 
   const errors: ErrorRequestHandler = (error, req, res, _next) => {
@@ -714,7 +744,8 @@ export function createApp(options?: AppOptions): Express {
     res.removeHeader('Content-Disposition');
     res.removeHeader('Content-Length');
     res.set('Cache-Control', 'private, no-store');
-    if (req.path.startsWith('/api/') || req.path.startsWith('/install/') || /\/(download|qr|icon)(\/|$)/.test(req.path)) {
+    const routePath = stripBasePath(req.path, basePath);
+    if (routePath.startsWith('/api/') || routePath.startsWith('/install/') || /\/(download|qr|icon)(\/|$)/.test(routePath)) {
       res.status(status).type('json').json({ error: { code, message } });
     } else {
       res.status(status).type('html').render('error', { title: t('title.error'), status, message });

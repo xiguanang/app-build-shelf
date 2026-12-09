@@ -342,6 +342,7 @@ export const en: Messages = {
   'systemSettings.runtimeTitle': 'URL & Runtime Limits',
   'systemSettings.publicBaseUrlLabel': 'Public Site URL',
   'systemSettings.publicBaseUrlHint': 'Used for share links, QR codes, and iOS manifests. Must be an HTTPS origin in production, or leave blank to infer from the request.',
+  'systemSettings.basePathNote': 'Active deployment base path is {basePath}; share, QR code, and install URLs will automatically append this prefix.',
   'systemSettings.allowedOriginsLabel': 'Allowed Admin Origins',
   'systemSettings.allowedOriginsHint': 'Enter complete HTTP(S) origins separated by newlines or commas (no paths or trailing slashes). Must include your current origin to prevent lockout.',
   'systemSettings.envAllowedOriginsNote': 'Additional origins from environment fallback: {origins}',

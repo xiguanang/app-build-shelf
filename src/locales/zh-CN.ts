@@ -340,6 +340,7 @@ export const zhCN = {
   'systemSettings.runtimeTitle': '域名与系统参数',
   'systemSettings.publicBaseUrlLabel': '对外站点地址',
   'systemSettings.publicBaseUrlHint': '用于生成分享页、二维码与 iOS 安装清单地址；生产环境须为完整 HTTPS origin，留空时按当前访问地址推导。',
+  'systemSettings.basePathNote': '当前部署子路径前缀为 {basePath}，对外分享、二维码与安装下载链接会自动拼接该前缀。',
   'systemSettings.allowedOriginsLabel': '允许的管理来源白名单',
   'systemSettings.allowedOriginsHint': '每行或逗号分隔填写完整 HTTP(S) origin（无路径或末尾斜杠）。为防锁定后台，保存时必须包含当前访问地址。',
   'systemSettings.envAllowedOriginsNote': '环境变量同时附加了兜底白名单：{origins}',

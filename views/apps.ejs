@@ -17,7 +17,7 @@
       </div>
     <% } %>
     <% apps.forEach(application => { %>
-      <a class="app-card" href="/apps/<%= application.id %>">
+      <a class="app-card" href="<%= url('/apps/' + application.id) %>">
         <div>
           <div class="app-card-top">
             <div class="app-card-ident">
@@ -43,7 +43,7 @@
       <h2 class="panel-title"><%= t('apps.createTitle') %></h2>
       <span class="panel-meta"><%= t('apps.adminAction') %></span>
     </div>
-    <form data-json data-create-app data-auth-form action="/api/apps" method="post">
+    <form data-json data-create-app data-auth-form action="<%= url('/api/apps') %>" method="post">
       <label class="field">
         <span class="field-label"><%= t('apps.nameLabel') %></span>
         <input class="input" name="name" required placeholder="<%= t('apps.namePlaceholder') %>">

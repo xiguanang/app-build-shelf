@@ -44,11 +44,40 @@ export interface Config {
   dataDir: string;
   port: number;
   host: string;
+  basePath: string;
   trustedProxies: string[];
   uploadTimeout: number;
   shutdownTimeout: number;
   /** 仅用于存量 v3 -> v4 启动自动迁移一次性回填旧环境变量，不作为运行时配置源。 */
   legacySeed: LegacySettingsSeed;
+}
+
+export function parseBasePath(raw: unknown): string {
+  if (raw === undefined || raw === null) return '';
+  if (typeof raw !== 'string') {
+    throw new Error('BASE_PATH is invalid');
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '/') return '';
+  const normalized = trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
+  if (
+    !/^\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/.test(normalized)
+    || normalized.slice(1).split('/').some(segment => segment === '.' || segment === '..')
+  ) {
+    throw new Error('BASE_PATH is invalid');
+  }
+  return normalized;
+}
+
+export function withBasePath(path: string, basePath: string): string {
+  return basePath ? `${basePath}${path}` : path;
+}
+
+export function stripBasePath(pathname: string, basePath: string): string {
+  if (!basePath) return pathname;
+  if (pathname === basePath) return '/';
+  if (pathname.startsWith(`${basePath}/`)) return pathname.slice(basePath.length);
+  return pathname;
 }
 
 export function isValidHttpOrigin(entry: string): boolean {
@@ -298,6 +327,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const locale = parseLocale(env.APP_LOCALE);
   const timeZone = parseTimeZone(env.TIME_ZONE);
   const port = integer('PORT', 3000, 0, 65535);
+  const basePath = parseBasePath(env.BASE_PATH);
 
   // 采集旧版环境变量作为存量 v3 -> v4 迁移的一次性种子，解析失败时安全忽略不阻断启动。
   const legacySeed: LegacySettingsSeed = {};
@@ -339,6 +369,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     envAllowedOrigins,
     dataDir: resolve(dataDir),
     host,
+    basePath,
     trustedProxies,
     port,
     uploadTimeout: integer('UPLOAD_TIMEOUT_SECONDS', 1800) * 1000,
@@ -367,4 +398,8 @@ export function publicOrigin(req: Request, config: Config, store?: Store): strin
     throw httpError(400, 'HTTPS_REQUIRED', 'error.httpsRequired');
   }
   return url.origin;
+}
+
+export function publicBaseUrl(req: Request, config: Config, store?: Store): string {
+  return `${publicOrigin(req, config, store)}${config.basePath}`;
 }

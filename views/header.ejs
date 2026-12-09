@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title><%= title %> · <%= siteName %></title>
-  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/theme-base.css">
-  <link rel="stylesheet" href="/assets/theme-teal-tech.css">
-  <link rel="stylesheet" href="/assets/app.css">
-  <script src="/assets/app.js" defer data-i18n="<%= JSON.stringify(clientI18n) %>"></script>
+  <link rel="icon" href="<%= url('/assets/favicon.svg') %>" type="image/svg+xml">
+  <link rel="stylesheet" href="<%= url('/assets/theme-base.css') %>">
+  <link rel="stylesheet" href="<%= url('/assets/theme-teal-tech.css') %>">
+  <link rel="stylesheet" href="<%= url('/assets/app.css') %>">
+  <script src="<%= url('/assets/app.js') %>" defer<% if (basePath) { %> data-base-path="<%= basePath %>"<% } %> data-i18n="<%= JSON.stringify(clientI18n) %>"></script>
 </head>
 <body>
 <% if (!locals.hideChrome) { %>
@@ -22,14 +22,14 @@
 <header class="topbar">
   <div class="topbar-inner">
     <div class="topbar-left">
-      <a class="brand" href="/apps">
+      <a class="brand" href="<%= url('/apps') %>">
         <img class="brand-logo<%= brandLogo.isWide ? ' brand-logo--wide' : '' %>" src="<%= brandLogo.src %>" alt="<%= brandLogo.showSiteName ? '' : siteName %>">
         <% if (brandLogo.showSiteName) { %><span class="brand-name"><%= siteName %></span><% } %>
       </a>
       <% if (admin) { %>
       <nav class="topbar-nav" aria-label="<%= t('common.mainNavAria') %>">
-        <a href="/apps" class="<%= locals.currentNav === 'settings' ? '' : 'is-current' %>"><%= t('common.appsNav') %></a>
-        <a href="/settings" class="<%= locals.currentNav === 'settings' ? 'is-current' : '' %>"><%= t('common.systemSettingsNav') %></a>
+        <a href="<%= url('/apps') %>" class="<%= locals.currentNav === 'settings' ? '' : 'is-current' %>"><%= t('common.appsNav') %></a>
+        <a href="<%= url('/settings') %>" class="<%= locals.currentNav === 'settings' ? 'is-current' : '' %>"><%= t('common.systemSettingsNav') %></a>
       </nav>
       <% } %>
     </div>

@@ -1,25 +1,25 @@
 import type { ReleaseRecord } from './db.ts';
 import { httpError } from './errors.ts';
 
-export function sharePageUrl(release: ReleaseRecord, origin: string): string {
-  return `${origin}/s/${release.id}`;
+export function sharePageUrl(release: ReleaseRecord, baseUrl: string): string {
+  return `${baseUrl}/s/${release.id}`;
 }
 
-export function signedInstallUrl(release: ReleaseRecord, origin: string, token: string): string | null {
+export function signedInstallUrl(release: ReleaseRecord, baseUrl: string, token: string): string | null {
   const encodedToken = encodeURIComponent(token);
   if (release.platform === 'android') {
-    return `${origin}/releases/${release.id}/download/package.apk?token=${encodedToken}`;
+    return `${baseUrl}/releases/${release.id}/download/package.apk?token=${encodedToken}`;
   }
-  if (!origin.startsWith('https://')) return null;
-  const manifestUrl = `${origin}/install/${release.id}/manifest.plist?token=${encodedToken}`;
+  if (!baseUrl.startsWith('https://')) return null;
+  const manifestUrl = `${baseUrl}/install/${release.id}/manifest.plist?token=${encodedToken}`;
   return `itms-services://?action=download-manifest&url=${encodeURIComponent(manifestUrl)}`;
 }
 
-export function manifestXml(release: ReleaseRecord, name: string, origin: string, token: string): string {
+export function manifestXml(release: ReleaseRecord, name: string, baseUrl: string, token: string): string {
   if (release.platform !== 'ios' || !release.bundle_id || !release.build_version) {
     throw httpError(400, 'IOS_REQUIRED', 'error.iosMetadataIncomplete');
   }
-  if (!origin.startsWith('https://')) {
+  if (!baseUrl.startsWith('https://')) {
     throw httpError(400, 'HTTPS_REQUIRED', 'error.iosHttpsRequired');
   }
   if (!token) {
@@ -28,7 +28,7 @@ export function manifestXml(release: ReleaseRecord, name: string, origin: string
   const xml = (value: string) => value
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '\ufffd')
     .replace(/[<>&"']/g, character => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[character]!);
-  const ipaUrl = `${origin}/install/${release.id}/package.ipa?token=${encodeURIComponent(token)}`;
+  const ipaUrl = `${baseUrl}/install/${release.id}/package.ipa?token=${encodeURIComponent(token)}`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>items</key><array><dict>

@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { SignJWT, jwtVerify } from 'jose';
 import type { Request, RequestHandler } from 'express';
 import type { Config } from './config.ts';
-import { isValidHttpOrigin, publicOrigin } from './config.ts';
+import { isValidHttpOrigin, publicOrigin, stripBasePath, withBasePath } from './config.ts';
 import type { AppRecord, ReleaseRecord, Store } from './db.ts';
 import { httpError } from './errors.ts';
 
@@ -216,7 +216,7 @@ export async function verifyDownloadToken(token: unknown, expectedReleaseId: str
   }
 }
 
-export function requireInitialized(store: Store): RequestHandler {
+export function requireInitialized(store: Store, basePath = ''): RequestHandler {
   return (req, res, next) => {
     if (store.initialized) return next();
     if (req.path === '/setup' || req.path === '/api/setup' || req.path === '/healthz' || req.path.startsWith('/assets/')) {
@@ -225,12 +225,15 @@ export function requireInitialized(store: Store): RequestHandler {
     if (req.path.startsWith('/api/') || req.path.startsWith('/install/') || /\/(download|qr|icon)(\/|$)/.test(req.path)) {
       return next(httpError(503, 'SYSTEM_NOT_INITIALIZED', 'error.systemNotInitializedSetup'));
     }
-    return res.redirect('/setup');
+    return res.redirect(withBasePath('/setup', basePath));
   };
 }
 
 export function authenticate(config: Config, store: Store): RequestHandler {
   return async (req, res, next) => {
+    const locals = res.locals as { admin?: unknown; _authChecked?: boolean };
+    if (locals._authChecked) return next();
+    locals._authChecked = true;
     if (!store.initialized) return next();
     const token = readCookie(req, cookieName);
     if (token) {
@@ -253,13 +256,13 @@ export const safeReturnTo = (value: unknown) =>
     ? value
     : '/apps';
 
-export function requireAdmin(): RequestHandler {
+export function requireAdmin(basePath = ''): RequestHandler {
   return (req, res, next) => {
     if (!res.locals.admin) {
       if (req.path.startsWith('/api/') || /\/(qr|icon)$/.test(req.path)) {
         return next(httpError(401, 'LOGIN_REQUIRED', 'error.loginRequired'));
       }
-      return res.redirect(`/login?returnTo=${encodeURIComponent(safeReturnTo(req.path))}`);
+      return res.redirect(`${withBasePath('/login', basePath)}?returnTo=${encodeURIComponent(safeReturnTo(req.path))}`);
     }
     next();
   };
@@ -281,8 +284,9 @@ export function sameOrigin(config: Config, store: Store): RequestHandler {
       if (!origin) {
         return next(httpError(403, 'ORIGIN_REJECTED', 'error.originRejected'));
       }
+      const routePath = stripBasePath(req.path, config.basePath);
       // 首次初始化尚未写入数据库白名单：允许携带合法 Origin 的 /api/setup 进入路由，由路由强制校验提交白名单包含该 Origin。
-      if (!store.initialized && req.path === '/api/setup') {
+      if (!store.initialized && routePath === '/api/setup') {
         if (config.envAllowedOrigins.includes(origin) || isValidHttpOrigin(origin)) {
           return next();
         }
@@ -290,7 +294,7 @@ export function sameOrigin(config: Config, store: Store): RequestHandler {
       }
       if (effectiveAllowedOrigins(config, store).includes(origin)) return next();
       // 对外安装页验证提交允许来自合法公网安装域名，管理写操作仍严格限定在白名单内。
-      if (/^\/api\/s\/[^/]+\/verify$/.test(req.path)) {
+      if (/^\/api\/s\/[^/]+\/verify$/.test(routePath)) {
         try {
           if (origin === publicOrigin(req, config, store)) return next();
         } catch { /* 推导失败按拒绝处理 */ }

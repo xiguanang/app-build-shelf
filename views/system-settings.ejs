@@ -1,6 +1,6 @@
 <%- include('header') %>
 <nav class="breadcrumb" aria-label="<%= t('common.breadcrumbAria') %>">
-  <a href="/apps"><%= t('common.appsNav') %></a>
+  <a href="<%= url('/apps') %>"><%= t('common.appsNav') %></a>
   <span class="breadcrumb-sep">/</span>
   <span><%= title %></span>
 </nav>
@@ -12,7 +12,7 @@
     <p class="page-subtitle"><%= t('systemSettings.subtitle') %></p>
   </div>
   <div class="page-actions">
-    <a class="btn btn-secondary" href="/apps"><%= t('systemSettings.backToApps') %></a>
+    <a class="btn btn-secondary" href="<%= url('/apps') %>"><%= t('systemSettings.backToApps') %></a>
   </div>
 </section>
 <div class="settings-layout">
@@ -27,7 +27,7 @@
       <div class="panel-head">
         <h2 class="panel-title"><%= t('systemSettings.siteTitle') %></h2>
       </div>
-      <form data-json data-edit data-method="PATCH" action="/api/settings">
+      <form data-json data-edit data-method="PATCH" action="<%= url('/api/settings') %>">
         <label class="field">
           <span class="field-label"><%= t('systemSettings.siteNameLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
           <input class="input" type="text" name="site_name" value="<%= settings.site_name || '' %>" placeholder="<%= defaultSiteName %>" maxlength="80">
@@ -56,11 +56,14 @@
       <div class="panel-head">
         <h2 class="panel-title"><%= t('systemSettings.runtimeTitle') %></h2>
       </div>
-      <form data-json data-edit data-method="PATCH" action="/api/settings">
+      <form data-json data-edit data-method="PATCH" action="<%= url('/api/settings') %>">
         <label class="field">
           <span class="field-label"><%= t('systemSettings.publicBaseUrlLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
           <input class="input" type="url" name="public_base_url" value="<%= settings.public_base_url || '' %>" placeholder="<%= t('setup.publicBaseUrlPlaceholder') %>">
           <span class="field-hint"><%= t('systemSettings.publicBaseUrlHint') %></span>
+          <% if (basePath) { %>
+            <span class="field-hint"><%= t('systemSettings.basePathNote', { basePath }) %></span>
+          <% } %>
         </label>
         <label class="field">
           <span class="field-label"><%= t('systemSettings.allowedOriginsLabel') %></span>
@@ -110,7 +113,7 @@
       <div class="panel-head">
         <h2 class="panel-title"><%= t('systemSettings.tagsTitle') %></h2>
       </div>
-      <form data-json data-edit data-method="PATCH" action="/api/settings">
+      <form data-json data-edit data-method="PATCH" action="<%= url('/api/settings') %>">
         <label class="field">
           <span class="field-label"><%= t('systemSettings.environmentsLabel') %></span>
           <input class="input" type="text" name="environments" value="<%= settings.environments.join(', ') %>" placeholder="<%= t('setup.environmentsPlaceholder') %>" required>
@@ -130,7 +133,7 @@
       <div class="panel-head">
         <h2 class="panel-title"><%= t('systemSettings.accountTitle') %></h2>
       </div>
-      <form data-json action="/api/settings/credentials" method="post">
+      <form data-json action="<%= url('/api/settings/credentials') %>" method="post">
         <label class="field">
           <span class="field-label"><%= t('systemSettings.usernameLabel') %></span>
           <input class="input" type="text" name="username" value="<%= settings.admin_username %>" autocomplete="username" maxlength="64" required>

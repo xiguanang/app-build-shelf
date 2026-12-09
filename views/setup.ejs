@@ -32,7 +32,7 @@
           <%= t('setup.existingDataNotice') %>
         </div>
       <% } %>
-      <form data-json action="/api/setup" method="post">
+      <form data-json action="<%= url('/api/setup') %>" method="post">
         <label class="field">
           <span class="field-label"><%= t('setup.usernameLabel') %></span>
           <input class="input" type="text" name="username" value="admin" placeholder="<%= t('setup.usernamePlaceholder') %>" autocomplete="username" maxlength="64" required autofocus>
@@ -73,6 +73,9 @@
           <span class="field-label"><%= t('setup.publicBaseUrlLabel') %> <span class="field-optional"><%= t('common.optional') %></span></span>
           <input class="input" type="url" name="public_base_url" placeholder="<%= t('setup.publicBaseUrlPlaceholder') %>">
           <span class="field-hint"><%= t('setup.publicBaseUrlHint') %></span>
+          <% if (basePath) { %>
+            <span class="field-hint"><%= t('systemSettings.basePathNote', { basePath }) %></span>
+          <% } %>
         </label>
         <label class="field">
           <span class="field-label"><%= t('setup.allowedOriginsLabel') %></span>

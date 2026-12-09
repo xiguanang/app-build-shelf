@@ -37,7 +37,7 @@
           <%= t('login.credentialsUpdatedNotice') %>
         </div>
       <% } %>
-      <form data-json action="/api/auth/login" method="post">
+      <form data-json action="<%= url('/api/auth/login') %>" method="post">
         <input type="hidden" name="returnTo" value="<%= returnTo %>">
         <label class="field">
           <span class="field-label"><%= t('login.usernameLabel') %></span>
@@ -55,7 +55,7 @@
       </form>
       <div class="auth-help-box">
         <% if (passwordResetEnabled) { %>
-          <%= t('login.resetEnabledPrefix') %><a class="inline-link" href="/reset-password"><%= t('login.resetEnabledLink') %></a>
+          <%= t('login.resetEnabledPrefix') %><a class="inline-link" href="<%= url('/reset-password') %>"><%= t('login.resetEnabledLink') %></a>
         <% } else { %>
           <%= t('login.helpPrefix') %><code>.env</code><%= t('login.helpSuffix') %>
         <% } %>

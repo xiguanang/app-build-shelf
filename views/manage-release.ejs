@@ -2,7 +2,7 @@
   <div class="panel-head">
     <h2 class="panel-title"><%= t('manageRelease.infoTitle') %></h2>
   </div>
-  <form data-json data-edit data-method="PATCH" action="/api/releases/<%= release.id %>">
+  <form data-json data-edit data-method="PATCH" action="<%= url('/api/releases/' + release.id) %>">
     <%
       const hasLegacyEnv = Boolean(release.environment && !environments.includes(release.environment));
       const hasLegacyTag = Boolean(release.build_tag && !buildTags.includes(release.build_tag));
@@ -49,7 +49,7 @@
     <h2 class="panel-title"><%= t('manageRelease.dangerTitle') %></h2>
   </div>
   <p class="danger-copy"><%= t('manageRelease.dangerCopy') %></p>
-  <form data-delete action="/api/releases/<%= release.id %>" data-confirm="<%= t('manageRelease.deleteConfirm', { app: application.name, filename: release.original_filename }) %>">
+  <form data-delete action="<%= url('/api/releases/' + release.id) %>" data-confirm="<%= t('manageRelease.deleteConfirm', { app: application.name, filename: release.original_filename }) %>">
     <button class="btn btn-danger" type="submit"><%= t('manageRelease.deleteSubmit') %></button>
     <p class="feedback" role="status"></p>
   </form>

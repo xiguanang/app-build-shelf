@@ -3,6 +3,6 @@
   <span class="error-status"><%= status %></span>
   <h1><%= t('errorPage.heading') %></h1>
   <p><%= message %></p>
-  <a href="<%= admin ? '/apps' : '/login' %>" class="btn btn-secondary"><%= admin ? t('errorPage.backApps') : t('errorPage.goLogin') %></a>
+  <a href="<%= url(admin ? '/apps' : '/login') %>" class="btn btn-secondary"><%= admin ? t('errorPage.backApps') : t('errorPage.goLogin') %></a>
 </section>
 <%- include('footer') %>

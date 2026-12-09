@@ -6,8 +6,8 @@
     class="icon-manager"
     data-icon-picker
     data-icon-mode="immediate"
-    data-upload-url="/api/apps/<%= application.id %>/icon"
-    data-icon-url="/apps/<%= application.id %>/icon"
+    data-upload-url="<%= url('/api/apps/' + application.id + '/icon') %>"
+    data-icon-url="<%= url('/apps/' + application.id + '/icon') %>"
     data-max-bytes="<%= maxAppIconBytes %>"
     data-app-initial="<%= Array.from((application.name || '').trim())[0] || 'A' %>"
     data-app-tone="<%= avatarTone(application.id) %>"
@@ -32,7 +32,7 @@
     </div>
   </div>
   <div class="settings-divider"></div>
-  <form data-json data-edit data-auth-form data-method="PATCH" action="/api/apps/<%= application.id %>">
+  <form data-json data-edit data-auth-form data-method="PATCH" action="<%= url('/api/apps/' + application.id) %>">
     <label class="field">
       <span class="field-label"><%= t('apps.nameLabel') %></span>
       <input class="input" name="name" value="<%= application.name %>" required>
@@ -101,7 +101,7 @@
     <span class="panel-meta"><%= t('manageApp.releasesMeta') %></span>
   </div>
   <% if (!releases.length) { %>
-    <p class="field-hint"><%= t('manageApp.noReleasesPrefix') %><a href="/apps/<%= application.id %>"><%= t('manageApp.backToUploadLink') %></a></p>
+    <p class="field-hint"><%= t('manageApp.noReleasesPrefix') %><a href="<%= url('/apps/' + application.id) %>"><%= t('manageApp.backToUploadLink') %></a></p>
   <% } %>
   <% releases.forEach(row => { %>
     <div class="settings-release-row">
@@ -113,7 +113,7 @@
         </div>
         <p class="field-hint"><%= t('manageApp.releaseSummary', { env: row.environment || t('common.unspecifiedEnv'), build: row.build_version || t('common.unspecified'), time: formatTime(row.published_at) }) %></p>
       </div>
-      <a class="btn btn-secondary" href="/releases/<%= row.id %>/settings" aria-label="<%= t('manageApp.manageReleaseAria', { label: row.display_version || row.original_filename }) %>"><%= t('manageApp.manageReleaseButton') %></a>
+      <a class="btn btn-secondary" href="<%= url('/releases/' + row.id + '/settings') %>" aria-label="<%= t('manageApp.manageReleaseAria', { label: row.display_version || row.original_filename }) %>"><%= t('manageApp.manageReleaseButton') %></a>
     </div>
   <% }); %>
 </section>
@@ -122,7 +122,7 @@
     <h2 class="panel-title"><%= t('manageApp.dangerTitle') %></h2>
   </div>
   <p class="danger-copy"><%= t(releases.length === 1 ? 'manageApp.dangerCopyOne' : 'manageApp.dangerCopyMany', { count: releases.length }) %></p>
-  <form data-delete action="/api/apps/<%= application.id %>" data-confirm="<%= t(releases.length === 1 ? 'manageApp.deleteConfirmOne' : 'manageApp.deleteConfirmMany', { name: application.name, count: releases.length }) %>">
+  <form data-delete action="<%= url('/api/apps/' + application.id) %>" data-confirm="<%= t(releases.length === 1 ? 'manageApp.deleteConfirmOne' : 'manageApp.deleteConfirmMany', { name: application.name, count: releases.length }) %>">
     <button class="btn btn-danger" type="submit"><%= t('manageApp.deleteSubmit') %></button>
     <p class="feedback" role="status"></p>
   </form>

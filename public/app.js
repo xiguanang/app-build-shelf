@@ -36,6 +36,9 @@ const i18n = (() => {
   }
 })();
 
+const basePath = document.querySelector('script[data-base-path]')?.dataset.basePath || '';
+const withBase = path => (basePath ? `${basePath}${path}` : path);
+
 async function jsonRequest(url, body, method = 'POST') {
   const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   let result;
@@ -299,14 +302,14 @@ for (const form of document.querySelectorAll('form[data-json]')) {
         if (pendingIcon && result.app?.id) {
           feedback.textContent = i18n.iconUploading;
           try {
-            await uploadAppIconFile(`/api/apps/${result.app.id}/icon`, pendingIcon);
+            await uploadAppIconFile(withBase(`/api/apps/${result.app.id}/icon`), pendingIcon);
           } catch (iconError) {
             feedback.textContent = i18n.iconUploadFailedAfterCreate.replace('{message}', iconError.message);
-            window.setTimeout(() => { window.location.assign(`/apps/${result.app.id}/settings`); }, 1600);
+            window.setTimeout(() => { window.location.assign(withBase(`/apps/${result.app.id}/settings`)); }, 1600);
             return;
           }
         }
-        window.location.assign(`/apps/${result.app.id}`);
+        window.location.assign(withBase(`/apps/${result.app.id}`));
         return;
       }
       window.location.assign(result.returnTo);
@@ -329,7 +332,7 @@ for (const form of document.querySelectorAll('form[data-delete]')) {
 
 document.querySelector('#logout')?.addEventListener('click', async event => {
   event.target.disabled = true;
-  try { await jsonRequest('/api/auth/logout', {}); window.location.assign('/login'); }
+  try { await jsonRequest(withBase('/api/auth/logout'), {}); window.location.assign(withBase('/login')); }
   catch { event.target.disabled = false; window.alert(i18n.logoutFailed); }
 });
 
@@ -438,7 +441,7 @@ uploadForm?.addEventListener('submit', event => {
   xhr.addEventListener('load', () => {
     let result;
     try { result = JSON.parse(xhr.responseText); } catch { uncertain(); return; }
-    if (xhr.status === 201) { feedback.classList.add('feedback--ok'); feedback.textContent = i18n.uploadSuccess; window.location.assign(`/releases/${result.release.id}`); }
+    if (xhr.status === 201) { feedback.classList.add('feedback--ok'); feedback.textContent = i18n.uploadSuccess; window.location.assign(withBase(`/releases/${result.release.id}`)); }
     else { feedback.textContent = result.error?.message || i18n.uploadFailed; button.disabled = false; }
   });
   xhr.send(new FormData(form));
